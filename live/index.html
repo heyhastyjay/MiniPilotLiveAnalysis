@@ -4012,7 +4012,7 @@ document.getElementById("download-table").addEventListener("click", async () => 
     a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
-    status.textContent = "Downloaded " + name;
+    status.textContent = "";
   } catch (err) {
     status.textContent = String(err);
   }
