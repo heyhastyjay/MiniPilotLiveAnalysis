@@ -1,4 +1,5 @@
-// Public read-only snapshot for https://jayhasty.com/minipilotlive
+// Public read-only snapshot for https://minipilot.jayhasty.com
+// The path prefixes stay so the previous jayhasty.com/minipilotlive URL keeps working.
 // The lab computer POSTs the latest trend and calculations. This process stores
 // that snapshot and serves the dashboard page.
 const http = require("http");
@@ -17,7 +18,8 @@ const FILES = {
   "/": { file: "index.html", type: "text/html; charset=utf-8" },
   "/index.html": { file: "index.html", type: "text/html; charset=utf-8" },
   "/igit.png": { file: "igit.png", type: "image/png" },
-  "/specview-stirred.png": { file: "specview-stirred.png", type: "image/png" }
+  "/specview-stirred.png": { file: "specview-stirred.png", type: "image/png" },
+  "/specview-packed.png": { file: "specview-packed.png", type: "image/png" }
 };
 
 let snapshot = {

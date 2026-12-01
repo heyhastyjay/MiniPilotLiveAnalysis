@@ -5,6 +5,8 @@ if (-not $env:LABDROP) {
   else { $env:LABDROP = Join-Path $repoRoot 'labdrop' }
 }
 Add-Type -Path (Join-Path $PSScriptRoot 'Trend.cs')
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $htmlPath = Join-Path $PSScriptRoot 'index.html'
 $pathsFile = Join-Path $PSScriptRoot 'paths.json'
 $script:locations = [ordered]@{
@@ -172,7 +174,7 @@ function As-Text($v) {
 }
 function Points-FromVars([string]$varsJson) {
   $h2m = ""; $h2b = ""; $com = ""; $cob = ""; $co2m = ""; $co2b = ""; $ch4m = ""; $ch4b = ""
-  $feedCo = ""; $feedCo2 = ""; $feedCh4 = ""
+  $feedH2 = ""; $feedCo = ""; $feedCo2 = ""; $feedCh4 = ""; $feedN2 = ""
   if (-not [string]::IsNullOrWhiteSpace($varsJson)) {
     $doc = $varsJson | ConvertFrom-Json
     $cal = $doc.calibration
@@ -181,9 +183,9 @@ function Points-FromVars([string]$varsJson) {
     if ($cal -and $cal.co) { $com = As-Text $cal.co.slope; $cob = As-Text $cal.co.intercept }
     if ($cal -and $cal.co2) { $co2m = As-Text $cal.co2.slope; $co2b = As-Text $cal.co2.intercept }
     if ($cal -and $cal.ch4) { $ch4m = As-Text $cal.ch4.slope; $ch4b = As-Text $cal.ch4.intercept }
-    if ($feed) { $feedCo = As-Text $feed.co; $feedCo2 = As-Text $feed.co2; $feedCh4 = As-Text $feed.ch4 }
+    if ($feed) { $feedH2 = As-Text $feed.h2; $feedCo = As-Text $feed.co; $feedCo2 = As-Text $feed.co2; $feedCh4 = As-Text $feed.ch4; $feedN2 = As-Text $feed.n2 }
   }
-  return [Trend]::BuildPoints($h2m, $h2b, $com, $cob, $co2m, $co2b, $ch4m, $ch4b, $feedCo, $feedCo2, $feedCh4)
+  return [Trend]::BuildPoints($h2m, $h2b, $com, $cob, $co2m, $co2b, $ch4m, $ch4b, $feedH2, $feedCo, $feedCo2, $feedCh4, $feedN2)
 }
 function Post-Snapshot([string]$payload) {
   $req = [System.Net.HttpWebRequest]::Create([string]$sync.Url)
@@ -229,8 +231,21 @@ while ($true) {
     [System.Threading.Monitor]::Enter($sync.Gate)
     try {
       [Trend]::UseLocations([string]$sync.Specview, [string]$sync.Cole, [string]$sync.Gc)
-      $trend = [Trend]::BuildJson()
-      $points = Points-FromVars ([string]$sync.VarsJson)
+      $fh2 = ""; $fco = ""; $fco2 = ""; $fch4 = ""; $fn2 = ""
+      $h2m = ""; $h2b = ""; $com = ""; $cob = ""; $co2m = ""; $co2b = ""; $ch4m = ""; $ch4b = ""
+      $varsNow = [string]$sync.VarsJson
+      if (-not [string]::IsNullOrWhiteSpace($varsNow)) {
+        $docNow = $varsNow | ConvertFrom-Json
+        $feedDoc = $docNow.feed
+        if ($feedDoc) { $fh2 = As-Text $feedDoc.h2; $fco = As-Text $feedDoc.co; $fco2 = As-Text $feedDoc.co2; $fch4 = As-Text $feedDoc.ch4; $fn2 = As-Text $feedDoc.n2 }
+        $calNow = $docNow.calibration
+        if ($calNow -and $calNow.h2) { $h2m = As-Text $calNow.h2.slope; $h2b = As-Text $calNow.h2.intercept }
+        if ($calNow -and $calNow.co) { $com = As-Text $calNow.co.slope; $cob = As-Text $calNow.co.intercept }
+        if ($calNow -and $calNow.co2) { $co2m = As-Text $calNow.co2.slope; $co2b = As-Text $calNow.co2.intercept }
+        if ($calNow -and $calNow.ch4) { $ch4m = As-Text $calNow.ch4.slope; $ch4b = As-Text $calNow.ch4.intercept }
+      }
+      $trend = [Trend]::BuildJson($fh2, $fco, $fco2, $fch4, $fn2, $h2m, $h2b, $com, $cob, $co2m, $co2b, $ch4m, $ch4b)
+      $points = Points-FromVars $varsNow
     } finally {
       [System.Threading.Monitor]::Exit($sync.Gate)
     }
@@ -259,6 +274,172 @@ function Read-Body($req) {
   if (-not $enc) { $enc = [Text.Encoding]::UTF8 }
   $reader = New-Object IO.StreamReader($req.InputStream, $enc)
   try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+}
+$script:labNotesMax = 100000
+function Format-TrendNumber($v) {
+  if ($null -eq $v) { return '' }
+  return [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $v)
+}
+function Get-InjectionTableCsv($doc) {
+  $cal = $doc.calibration
+  $feed = $doc.feed
+  return Invoke-Trend { [Trend]::BuildTable(
+    $(if ($cal -and $cal.h2) { Format-TrendNumber $cal.h2.slope } else { '' }),
+    $(if ($cal -and $cal.h2) { Format-TrendNumber $cal.h2.intercept } else { '' }),
+    $(if ($cal -and $cal.co) { Format-TrendNumber $cal.co.slope } else { '' }),
+    $(if ($cal -and $cal.co) { Format-TrendNumber $cal.co.intercept } else { '' }),
+    $(if ($cal -and $cal.co2) { Format-TrendNumber $cal.co2.slope } else { '' }),
+    $(if ($cal -and $cal.co2) { Format-TrendNumber $cal.co2.intercept } else { '' }),
+    $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.slope } else { '' }),
+    $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.intercept } else { '' }),
+    $(if ($feed) { Format-TrendNumber $feed.h2 } else { '' }),
+    $(if ($feed) { Format-TrendNumber $feed.co } else { '' }),
+    $(if ($feed) { Format-TrendNumber $feed.co2 } else { '' }),
+    $(if ($feed) { Format-TrendNumber $feed.ch4 } else { '' }),
+    $(if ($feed) { Format-TrendNumber $feed.n2 } else { '' })
+  ) }
+}
+function Get-LabNotesInfo {
+  $gc = [string]$script:locations.gc
+  if (-not [string]::IsNullOrWhiteSpace($gc) -and (Test-Path -LiteralPath $gc -PathType Container)) {
+    $found = @(Get-ChildItem -LiteralPath $gc -Filter 'notesforrun_*.txt' -File | Sort-Object LastWriteTime -Descending)
+    if ($found.Count -gt 0) { return @{ name = $found[0].Name; path = $found[0].FullName } }
+  }
+  $day = (Get-Date).ToString('yyyy-MM-dd')
+  $name = "labnotes-$day.txt"
+  return @{ name = $name; path = (Join-Path $script:varDir $name) }
+}
+function Read-LabNotes {
+  $info = Get-LabNotesInfo
+  $content = ''
+  if (Test-Path -LiteralPath $info.path) { $content = [IO.File]::ReadAllText($info.path) }
+  return @{ file = $info.name; content = $content; exists = (Test-Path -LiteralPath $info.path) }
+}
+function Write-Feedgas($raw) {
+  if ([string]::IsNullOrWhiteSpace($raw)) { throw 'feed_required' }
+  if (-not (Test-Path -LiteralPath $script:varDir)) { New-Item -ItemType Directory -Path $script:varDir | Out-Null }
+  $name = 'feedgas.json'
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText((Join-Path $script:varDir $name), [string]$raw, $utf8)
+  return @{ file = $name }
+}
+function Write-LabNotes($content) {
+  if ($null -eq $content) { $content = '' }
+  $content = [string]$content
+  if ($content.Length -gt $script:labNotesMax) { throw 'Lab notes are too long' }
+  $info = Get-LabNotesInfo
+  if (-not (Test-Path -LiteralPath $script:varDir)) { New-Item -ItemType Directory -Path $script:varDir | Out-Null }
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [IO.File]::WriteAllText($info.path, $content, $utf8)
+  return @{ file = $info.name; content = $content }
+}
+function ConvertTo-CsvCell($value) {
+  if ($null -eq $value) { return '' }
+  $text = [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $value)
+  if ($text -match '[",\r\n]') { return '"' + $text.Replace('"', '""') + '"' }
+  return $text
+}
+function Add-RunVariableRows($rows, $prefix, $value) {
+  if ($null -eq $value -or $value -is [string] -or $value -is [bool] -or $value -is [ValueType] -or $value -is [decimal]) {
+    [void]$rows.Add(@($prefix, $value))
+    return
+  }
+  if ($value -is [System.Collections.IList]) {
+    for ($i = 0; $i -lt $value.Count; $i++) {
+      Add-RunVariableRows $rows ($prefix + "[$i]") $value[$i]
+    }
+    return
+  }
+  $props = @($value.PSObject.Properties)
+  if ($props.Count -eq 0) {
+    [void]$rows.Add(@($prefix, $value))
+    return
+  }
+  foreach ($prop in $props) {
+    $key = if ([string]::IsNullOrWhiteSpace($prefix)) { [string]$prop.Name } else { "$prefix.$($prop.Name)" }
+    Add-RunVariableRows $rows $key $prop.Value
+  }
+}
+function Add-ZipText($zip, $name, $text) {
+  $entry = $zip.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)
+  $stream = $entry.Open()
+  $writer = New-Object IO.StreamWriter($stream, (New-Object Text.UTF8Encoding $false))
+  try { $writer.Write([string]$text) } finally { $writer.Dispose() }
+}
+function Add-ZipFolder($zip, $root, $prefix, $used) {
+  if (-not (Test-Path -LiteralPath $root -PathType Container)) { return }
+  Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+    $file = $_
+    if ($file.Name -eq 'PasswordForTotalChrom.txt') { return }
+    $rel = $file.FullName.Substring($root.Length).TrimStart([char[]]@('\', '/'))
+    $rel = ($rel -replace '\\', '/')
+    $entryName = ($prefix.Trim('/') + '/' + $rel)
+    $base = $entryName
+    $n = 2
+    while ($used.ContainsKey($entryName)) {
+      $entryName = "$base-$n"
+      $n++
+    }
+    $used[$entryName] = $true
+    try {
+      [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+        $zip, $file.FullName, $entryName, [IO.Compression.CompressionLevel]::Optimal)
+    } catch { }
+  }
+}
+function New-ResultsPack($doc, $notes) {
+  $stamp = (Get-Date).ToString('yyyyMMdd-HHmmssfff')
+  $zipName = "minipilot-results-$stamp.zip"
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) $zipName
+  if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
+  $zip = [IO.Compression.ZipFile]::Open($tmp, [IO.Compression.ZipArchiveMode]::Create)
+  try {
+    $used = @{}
+    $csv = Get-InjectionTableCsv $doc
+    $tableFile = $script:locations.injectionTable
+    $tableDir = Split-Path -Parent $tableFile
+    if ($tableDir -and -not (Test-Path -LiteralPath $tableDir)) { New-Item -ItemType Directory -Path $tableDir | Out-Null }
+    [IO.File]::WriteAllText($tableFile, $csv)
+    Add-ZipText $zip "results-table-$stamp.csv" $csv
+    $calDoc = [ordered]@{
+      name = [string]$doc.name
+      calibration = $doc.calibration
+      feed = $doc.feed
+      brooksN2 = $doc.brooksN2
+      brooksH2 = $doc.brooksH2
+    }
+    Add-ZipText $zip "calibration-$stamp.json" ($calDoc | ConvertTo-Json -Depth 8)
+    $rows = New-Object System.Collections.Generic.List[object]
+    Add-RunVariableRows $rows '' ([pscustomobject]$calDoc)
+    $lines = New-Object System.Collections.Generic.List[string]
+    [void]$lines.Add('field,value')
+    foreach ($row in $rows) {
+      [void]$lines.Add(((ConvertTo-CsvCell $row[0]) + ',' + (ConvertTo-CsvCell $row[1])))
+    }
+    Add-ZipText $zip "run-variables-$stamp.csv" (($lines -join "`r`n") + "`r`n")
+    $noteText = ''
+    if ($null -ne $notes) {
+      $saved = Write-LabNotes $notes
+      $noteText = [string]$notes
+    } else {
+      $noteText = [string](Read-LabNotes).content
+    }
+    Add-ZipText $zip "labnotes-$stamp.txt" $noteText
+    $feedFile = Join-Path $script:varDir 'feedgas.json'
+    $feedText = ''
+    if (Test-Path -LiteralPath $feedFile) { $feedText = [IO.File]::ReadAllText($feedFile) }
+    elseif ($null -ne $doc.feed) { $feedText = $doc.feed | ConvertTo-Json -Depth 6 }
+    if (-not [string]::IsNullOrWhiteSpace($feedText)) { Add-ZipText $zip "feedgas-$stamp.json" $feedText }
+    $rawRoot = "raw-$stamp"
+    Add-ZipFolder $zip $script:locations.specview "$rawRoot/specview" $used
+    Add-ZipFolder $zip $script:locations.cole "$rawRoot/cole" $used
+    Add-ZipFolder $zip $script:locations.gc "$rawRoot/gc" $used
+  } finally {
+    $zip.Dispose()
+  }
+  $bytes = [IO.File]::ReadAllBytes($tmp)
+  Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+  return @{ name = $zipName; bytes = $bytes }
 }
 function Safe-Name($name) {
   if ([string]::IsNullOrWhiteSpace($name)) { return 'run-variables' }
@@ -310,18 +491,32 @@ function Find-Gh {
   }
   return $null
 }
-function New-SupportIssue($email, $message) {
+function New-SupportIssue($email, $message, $files) {
   $gh = Find-Gh
   if (-not $gh) { throw 'GitHub CLI is not available on this computer, so the request could not be filed.' }
+  $lines = @("Reply to: $email", "", $message)
+  foreach ($file in @($files)) {
+    if ($null -eq $file) { continue }
+    $safe = Safe-AttachmentName ([string]$file.name)
+    $type = Support-ContentType $safe ([string]$file.type)
+    if (-not $type) { throw 'Attach a screenshot (png, jpg, gif, or webp), or a pdf, txt, csv, or log.' }
+    $raw = [string]$file.data
+    if ([string]::IsNullOrWhiteSpace($raw)) { continue }
+    $bytes = [Convert]::FromBase64String(($raw -replace '\s', ''))
+    if ($bytes.Length -gt 3MB) { throw ($safe + ' is larger than 3 MB') }
+    $url = Send-SupportAttachment $gh $safe $type $bytes
+    if ($type.StartsWith('image/')) { $lines += ""; $lines += "![$safe]($url)" }
+    else { $lines += ""; $lines += "[$safe]($url)" }
+  }
   $title = '[MiniPilotLiveAnalysis-SUPPORT] Request'
-  $bodyText = "Reply to: $email`r`n`r`n$message"
+  $bodyText = $lines -join "`n"
   $payload = @{ title = $title; body = $bodyText } | ConvertTo-Json -Compress
   $tmp = New-TemporaryFile
   try {
     [IO.File]::WriteAllText($tmp.FullName, $payload)
-    $raw = & $gh api --method POST repos/heyhastyjay/MiniPilotLiveAnalysis/issues --input $tmp.FullName 2>&1
-    if ($LASTEXITCODE -ne 0) { throw ($raw | Out-String).Trim() }
-    $issue = ($raw | Out-String) | ConvertFrom-Json
+    $rawOut = & $gh api --method POST repos/heyhastyjay/MiniPilotLiveAnalysis/issues --input $tmp.FullName 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ($rawOut | Out-String).Trim() }
+    $issue = ($rawOut | Out-String) | ConvertFrom-Json
     return [pscustomobject]@{
       number = $issue.number
       url = $issue.html_url
@@ -329,6 +524,79 @@ function New-SupportIssue($email, $message) {
     }
   } finally {
     Remove-Item -LiteralPath $tmp.FullName -Force -ErrorAction SilentlyContinue
+  }
+}
+function Safe-AttachmentName($name) {
+  $base = [IO.Path]::GetFileName([string]$name)
+  $base = [regex]::Replace($base, '[^\w.\-]+', '-').Trim('-')
+  if ([string]::IsNullOrWhiteSpace($base)) { $base = 'attachment' }
+  if ($base.Length -gt 80) { $base = $base.Substring($base.Length - 80) }
+  return $base
+}
+function Support-ContentType($name, $type) {
+  $type = ([string]$type).ToLowerInvariant().Trim()
+  $map = @{
+    'image/png' = 'image/png'
+    'image/jpeg' = 'image/jpeg'
+    'image/jpg' = 'image/jpeg'
+    'image/gif' = 'image/gif'
+    'image/webp' = 'image/webp'
+    'application/pdf' = 'application/pdf'
+    'text/plain' = 'text/plain'
+    'text/csv' = 'text/csv'
+    'text/x-log' = 'text/plain'
+  }
+  if ($map.ContainsKey($type)) { return $map[$type] }
+  switch ([IO.Path]::GetExtension($name).ToLowerInvariant()) {
+    '.png' { return 'image/png' }
+    '.jpg' { return 'image/jpeg' }
+    '.jpeg' { return 'image/jpeg' }
+    '.gif' { return 'image/gif' }
+    '.webp' { return 'image/webp' }
+    '.pdf' { return 'application/pdf' }
+    '.txt' { return 'text/plain' }
+    '.log' { return 'text/plain' }
+    '.csv' { return 'text/csv' }
+    default { return $null }
+  }
+}
+function Get-SupportRepoId($gh) {
+  if ($script:supportRepoId) { return $script:supportRepoId }
+  $raw = & $gh api repos/heyhastyjay/MiniPilotLiveAnalysis --jq .id 2>&1
+  if ($LASTEXITCODE -ne 0) { throw 'Could not look up the GitHub repository for this ticket.' }
+  $script:supportRepoId = [string]$raw.Trim()
+  return $script:supportRepoId
+}
+function Send-SupportAttachment($gh, $name, $type, $bytes) {
+  $token = (& $gh auth token 2>$null | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($token)) {
+    throw 'GitHub CLI is not signed in, so the file could not be attached.'
+  }
+  $repoId = Get-SupportRepoId $gh
+  $query = 'name=' + [Uri]::EscapeDataString($name) + '&content_type=' + [Uri]::EscapeDataString($type) + '&repository_id=' + $repoId
+  $uri = 'https://uploads.github.com/user-attachments/assets?' + $query
+  $client = [Net.Http.HttpClient]::new()
+  $client.Timeout = [TimeSpan]::FromSeconds(60)
+  try {
+    $req = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post, $uri)
+    [void]$req.Headers.TryAddWithoutValidation('Authorization', 'Bearer ' + $token)
+    [void]$req.Headers.TryAddWithoutValidation('Accept', 'application/json')
+    [void]$req.Headers.TryAddWithoutValidation('User-Agent', 'minipilot-live')
+    $content = [Net.Http.ByteArrayContent]::new($bytes)
+    [void]$content.Headers.TryAddWithoutValidation('Content-Type', $type)
+    $req.Content = $content
+    $resp = $client.SendAsync($req).GetAwaiter().GetResult()
+    $text = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+    if (-not $resp.IsSuccessStatusCode) {
+      $snip = $text
+      if ($snip.Length -gt 180) { $snip = $snip.Substring(0, 180) }
+      throw ("Could not attach " + $name + " (" + [int]$resp.StatusCode + "). " + $snip)
+    }
+    $parsed = $text | ConvertFrom-Json
+    if ([string]::IsNullOrWhiteSpace([string]$parsed.url)) { throw ("Could not attach " + $name) }
+    return [string]$parsed.url
+  } finally {
+    $client.Dispose()
   }
 }
 
@@ -339,7 +607,13 @@ $listener.Start()
 Write-Host "trend server $prefix"
 
 while ($listener.IsListening) {
-  $ctx = $listener.GetContext()
+  $ctx = $null
+  try { $ctx = $listener.GetContext() }
+  catch {
+    if (-not $listener.IsListening) { break }
+    Write-Host $_
+    continue
+  }
   try {
     $ctx.Response.Headers['Cache-Control'] = 'no-store'
     $path = $ctx.Request.Url.AbsolutePath
@@ -349,6 +623,10 @@ while ($listener.IsListening) {
       Send-Bytes $ctx $bytes 'image/png' 200
     } elseif ($path -eq '/specview-stirred.png') {
       $file = Join-Path $PSScriptRoot 'specview-stirred.png'
+      $bytes = [IO.File]::ReadAllBytes($file)
+      Send-Bytes $ctx $bytes 'image/png' 200
+    } elseif ($path -eq '/specview-packed.png') {
+      $file = Join-Path $PSScriptRoot 'specview-packed.png'
       $bytes = [IO.File]::ReadAllBytes($file)
       Send-Bytes $ctx $bytes 'image/png' 200
     } elseif ($path -eq '/api/publish' -and $ctx.Request.HttpMethod -eq 'GET') {
@@ -367,8 +645,49 @@ while ($listener.IsListening) {
         if ($turnOn) { $script:pub.Kick = $true }
         Send-Json $ctx (Publish-Status) 200
       }
+    } elseif ($path -eq '/api/trend' -and $ctx.Request.HttpMethod -eq 'POST') {
+      $raw = Read-Body $ctx.Request
+      if (-not [string]::IsNullOrWhiteSpace($raw)) { $script:pub.VarsJson = $raw }
+      $doc = $raw | ConvertFrom-Json
+      $feed = $doc.feed
+      $cal = $doc.calibration
+      $json = Invoke-Trend { [Trend]::BuildJson(
+        $(if ($feed) { Format-TrendNumber $feed.h2 } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.co } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.co2 } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.ch4 } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.n2 } else { '' }),
+        $(if ($cal -and $cal.h2) { Format-TrendNumber $cal.h2.slope } else { '' }),
+        $(if ($cal -and $cal.h2) { Format-TrendNumber $cal.h2.intercept } else { '' }),
+        $(if ($cal -and $cal.co) { Format-TrendNumber $cal.co.slope } else { '' }),
+        $(if ($cal -and $cal.co) { Format-TrendNumber $cal.co.intercept } else { '' }),
+        $(if ($cal -and $cal.co2) { Format-TrendNumber $cal.co2.slope } else { '' }),
+        $(if ($cal -and $cal.co2) { Format-TrendNumber $cal.co2.intercept } else { '' }),
+        $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.slope } else { '' }),
+        $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.intercept } else { '' })
+      ) }
+      Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8' 200
     } elseif ($path -eq '/api/trend') {
-      $json = Invoke-Trend { [Trend]::BuildJson() }
+      $saved = $null
+      if (-not [string]::IsNullOrWhiteSpace([string]$script:pub.VarsJson)) { $saved = ([string]$script:pub.VarsJson) | ConvertFrom-Json }
+      $feed = $null
+      $cal = $null
+      if ($saved) { $feed = $saved.feed; $cal = $saved.calibration }
+      $json = Invoke-Trend { [Trend]::BuildJson(
+        $(if ($feed) { Format-TrendNumber $feed.h2 } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.co } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.co2 } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.ch4 } else { '' }),
+        $(if ($feed) { Format-TrendNumber $feed.n2 } else { '' }),
+        $(if ($cal -and $cal.h2) { Format-TrendNumber $cal.h2.slope } else { '' }),
+        $(if ($cal -and $cal.h2) { Format-TrendNumber $cal.h2.intercept } else { '' }),
+        $(if ($cal -and $cal.co) { Format-TrendNumber $cal.co.slope } else { '' }),
+        $(if ($cal -and $cal.co) { Format-TrendNumber $cal.co.intercept } else { '' }),
+        $(if ($cal -and $cal.co2) { Format-TrendNumber $cal.co2.slope } else { '' }),
+        $(if ($cal -and $cal.co2) { Format-TrendNumber $cal.co2.intercept } else { '' }),
+        $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.slope } else { '' }),
+        $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.intercept } else { '' })
+      ) }
       Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8' 200
     } elseif ($path -eq '/api/vars/list') {
       if (-not (Test-Path -LiteralPath $script:varDir -PathType Container)) {
@@ -412,31 +731,40 @@ while ($listener.IsListening) {
     } elseif ($path -eq '/api/table' -and $ctx.Request.HttpMethod -eq 'POST') {
       $raw = Read-Body $ctx.Request
       $doc = $raw | ConvertFrom-Json
-      function As-Text($v) {
-        if ($null -eq $v) { return '' }
-        return [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $v)
-      }
-      $cal = $doc.calibration
-      $feed = $doc.feed
-      $csv = Invoke-Trend { [Trend]::BuildTable(
-        $(if ($cal -and $cal.h2) { As-Text $cal.h2.slope } else { '' }),
-        $(if ($cal -and $cal.h2) { As-Text $cal.h2.intercept } else { '' }),
-        $(if ($cal -and $cal.co) { As-Text $cal.co.slope } else { '' }),
-        $(if ($cal -and $cal.co) { As-Text $cal.co.intercept } else { '' }),
-        $(if ($cal -and $cal.co2) { As-Text $cal.co2.slope } else { '' }),
-        $(if ($cal -and $cal.co2) { As-Text $cal.co2.intercept } else { '' }),
-        $(if ($cal -and $cal.ch4) { As-Text $cal.ch4.slope } else { '' }),
-        $(if ($cal -and $cal.ch4) { As-Text $cal.ch4.intercept } else { '' }),
-        $(if ($feed) { As-Text $feed.co } else { '' }),
-        $(if ($feed) { As-Text $feed.co2 } else { '' }),
-        $(if ($feed) { As-Text $feed.ch4 } else { '' })
-      ) }
+      $csv = Get-InjectionTableCsv $doc
       $tableFile = $script:locations.injectionTable
       $tableDir = Split-Path -Parent $tableFile
       if ($tableDir -and -not (Test-Path -LiteralPath $tableDir)) { New-Item -ItemType Directory -Path $tableDir | Out-Null }
       [IO.File]::WriteAllText($tableFile, $csv)
       $ctx.Response.Headers['Content-Disposition'] = 'attachment; filename="injection-table.csv"'
       Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($csv)) 'text/csv; charset=utf-8' 200
+    } elseif ($path -eq '/api/feedgas' -and $ctx.Request.HttpMethod -eq 'POST') {
+      try { Send-Json $ctx (Write-Feedgas (Read-Body $ctx.Request)) 200 }
+      catch { Send-Json $ctx @{ error = 'Could not save feed gas' } 400 }
+    } elseif ($path -eq '/api/lab-notes' -and $ctx.Request.HttpMethod -eq 'GET') {
+      Send-Json $ctx (Read-LabNotes) 200
+    } elseif ($path -eq '/api/lab-notes' -and $ctx.Request.HttpMethod -eq 'PUT') {
+      $map = Read-JsonStrings (Read-Body $ctx.Request)
+      if (-not $map.ContainsKey('content')) { Send-Json $ctx @{ error = 'content_required' } 400 }
+      else {
+        try { Send-Json $ctx (Write-LabNotes $map['content']) 200 }
+        catch { Send-Json $ctx @{ error = 'Lab notes are too long' } 400 }
+      }
+    } elseif ($path -eq '/api/results-pack' -and $ctx.Request.HttpMethod -eq 'POST') {
+      $doc = (Read-Body $ctx.Request) | ConvertFrom-Json
+      $notes = $null
+      if ($doc.PSObject.Properties.Name -contains 'notes') { $notes = [string]$doc.notes }
+      if ($null -ne $notes -and $notes.Length -gt $script:labNotesMax) {
+        Send-Json $ctx @{ error = 'Lab notes are too long' } 400
+      } else {
+        try {
+          $pack = New-ResultsPack $doc $notes
+          $ctx.Response.Headers['Content-Disposition'] = 'attachment; filename="' + $pack.name + '"'
+          Send-Bytes $ctx $pack.bytes 'application/zip' 200
+        } catch {
+          Send-Json $ctx @{ error = $_.Exception.Message } 500
+        }
+      }
     } elseif ($path -eq '/api/points' -and $ctx.Request.HttpMethod -eq 'POST') {
       $raw = Read-Body $ctx.Request
       $script:pub.VarsJson = $raw
@@ -456,9 +784,11 @@ while ($listener.IsListening) {
         $(if ($cal -and $cal.co2) { As-Text $cal.co2.intercept } else { '' }),
         $(if ($cal -and $cal.ch4) { As-Text $cal.ch4.slope } else { '' }),
         $(if ($cal -and $cal.ch4) { As-Text $cal.ch4.intercept } else { '' }),
+        $(if ($feed) { As-Text $feed.h2 } else { '' }),
         $(if ($feed) { As-Text $feed.co } else { '' }),
         $(if ($feed) { As-Text $feed.co2 } else { '' }),
-        $(if ($feed) { As-Text $feed.ch4 } else { '' })
+        $(if ($feed) { As-Text $feed.ch4 } else { '' }),
+        $(if ($feed) { As-Text $feed.n2 } else { '' })
       ) }
       Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8' 200
     } elseif ($path -eq '/api/dev-notes' -and $ctx.Request.HttpMethod -eq 'GET') {
@@ -490,12 +820,16 @@ while ($listener.IsListening) {
       $doc = (Read-Body $ctx.Request) | ConvertFrom-Json
       $email = ([string]$doc.email).Trim()
       $message = ([string]$doc.message).Trim()
+      $files = @()
+      if ($null -ne $doc.files) { $files = @($doc.files) }
       if ($email -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { Send-Json $ctx @{ error = 'Enter an email address so we can write back' } 400 }
       elseif ([string]::IsNullOrWhiteSpace($message)) { Send-Json $ctx @{ error = 'Enter the issues, comments, or ideas' } 400 }
       elseif ($message.Length -gt 8000) { Send-Json $ctx @{ error = 'The note is too long' } 400 }
+      elseif ($files.Count -gt 4) { Send-Json $ctx @{ error = 'You can attach up to 4 files' } 400 }
       else {
-        $issue = New-SupportIssue $email $message
+        $issue = New-SupportIssue $email $message $files
         $mailBody = "Reply to: $email`r`n`r`nGitHub: $($issue.url)`r`n`r`n$message"
+        if ($files.Count -gt 0) { $mailBody += "`r`n`r`nScreenshots and files are on the GitHub issue." }
         Send-Json $ctx @{
           number = $issue.number
           url = $issue.url

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mini pilot process trend</title>
+<title>Mini Pilot Live Analysis</title>
 <style>
   :root {
     --bg: #0c0a09;
-    --ink: #fafaf9;
+    --ink: #e7e5e4;
     --muted: #a8a29e;
     --line: #44403c;
     --panel: #1c1917;
@@ -24,28 +24,29 @@
   }
   header {
     padding: 14px 28px 8px;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: 18px;
   }
   .logo {
-    grid-column: 2;
     height: 96px;
     width: auto;
-    justify-self: center;
     display: block;
+    flex: 0 0 auto;
   }
   .titleblock {
-    grid-column: 1;
-    justify-self: start;
     text-align: left;
     min-width: 0;
+    align-self: flex-start;
+  }
+  .head-right {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin-left: auto;
   }
   .head-end {
-    grid-column: 3;
-    justify-self: end;
-    align-self: center;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -70,8 +71,32 @@
   }
   .view-mode-toggle svg { display: block; }
   .public-view .lab-only { display: none !important; }
-  .public-view #cal button { display: none; }
-  .tabs { display: flex; gap: 6px; padding: 0 28px 8px; }
+  .public-view #cal button, .public-view #inputs button { display: none; }
+  .tabs { display: flex; align-items: center; gap: 6px; padding: 0 28px 8px; }
+  .tabs button { white-space: nowrap; flex-shrink: 0; }
+  body:not(.public-mobile) .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "title logo qr"
+      "tabs tabs tabs"
+      "rule rule rule"
+      "window window window";
+    column-gap: 16px;
+    align-items: start;
+    padding: 14px 0 0;
+  }
+  body:not(.public-mobile) header,
+  body:not(.public-mobile) .head-right,
+  body:not(.public-mobile) .head-end,
+  body:not(.public-mobile) .brand-side { display: contents; }
+  body:not(.public-mobile) .titleblock { grid-area: title; padding-left: 28px; align-self: start; }
+  body:not(.public-mobile) .logo { grid-area: logo; justify-self: end; align-self: start; margin-right: 0; }
+  body:not(.public-mobile) .tabs { grid-area: tabs; align-self: center; margin-top: 8px; padding: 0 28px 8px; }
+  body:not(.public-mobile) .phone-qr { grid-area: qr; justify-self: end; align-self: start; margin-right: 28px; }
+  body:not(.public-mobile) .header-rule { grid-area: rule; }
+  body:not(.public-mobile) .window { grid-area: window; }
+  .header-rule { border-bottom: 1px solid var(--line); height: 0; }
   #pfd { padding: 4px 28px 28px; }
   .pfd-switch { display: flex; gap: 6px; margin: 4px 0 14px; }
   .pfd-fig {
@@ -105,13 +130,36 @@
     vertical-align: top;
   }
   .pfd-map th { color: var(--ink); font-weight: 600; }
-  #cal, #info { padding: 4px 28px 28px; max-width: 1100px; }
-  #cal h2, #info h2 {
+  #cal, #inputs, #info, #equations { padding: 4px 28px 28px; max-width: 1100px; }
+  #cal h2, #inputs h2, #info h2, #equations h2 {
     margin: 22px 0 6px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
   }
-  #cal h2:first-of-type, #info h2:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
+  #cal h2:first-of-type, #inputs h2:first-of-type, #info h2:first-child, #equations h2:first-of-type { margin-top: 4px; padding-top: 0; border-top: 0; }
+  #equations p { margin: 0 0 10px; max-width: 820px; }
+  #equations pre {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 10px 14px;
+    margin: 0 0 12px;
+    overflow-x: auto;
+    font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  #equations table.eq {
+    border-collapse: collapse;
+    width: 100%;
+    max-width: 920px;
+    margin: 0 0 16px;
+  }
+  #equations table.eq th, #equations table.eq td {
+    border-bottom: 1px solid var(--line);
+    padding: 8px 16px 8px 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  #equations table.eq th { color: var(--ink); font-weight: 600; }
+  #equations code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
   #info { max-width: 1280px; }
   .cal-note { color: var(--muted); margin: 0 0 10px; }
   .path-row {
@@ -146,28 +194,8 @@
   ul.var-map li { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   .ticket-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .ticket-actions a { color: var(--accent); }
-  .modal {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-    background: rgba(0, 0, 0, 0.62);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-  }
-  .modal[hidden] { display: none; }
-  .modal-card {
-    width: min(560px, 100%);
-    max-height: calc(100vh - 48px);
-    overflow: auto;
-    background: var(--panel);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
-    padding: 22px 24px 18px;
-  }
-  .modal-card input[type="email"], .modal-card textarea {
+  #ticket-form { max-width: 560px; }
+  #ticket-form input[type="email"], #ticket-form textarea {
     background: var(--bg);
     color: var(--ink);
     border: 1px solid var(--line);
@@ -175,11 +203,14 @@
     font: inherit;
     width: 100%;
   }
-  .modal-card h2 { margin: 0 0 8px; padding: 0; border: 0; font-size: 18px; }
   .ticket-choices { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; border: 0; padding: 0; }
   .ticket-choices label { display: flex; gap: 8px; align-items: center; }
   #ticket-form textarea { min-height: 140px; resize: vertical; }
   #ticket-form .field-label { display: block; color: var(--muted); margin: 12px 0 6px; }
+  .ticket-files { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ticket-files li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .ticket-files img { width: 48px; height: 36px; object-fit: cover; background: var(--bg); border: 1px solid var(--line); }
+  .ticket-files button { padding: 2px 8px; }
   #ticket-status { min-height: 1.2em; }
   #ticket-status a { color: var(--accent); }
   .cal-grid {
@@ -190,13 +221,21 @@
     max-width: 520px;
   }
   .cal-grid.k { grid-template-columns: 80px 1fr; max-width: 280px; }
+  .cal-gas-grid {
+    display: grid;
+    grid-template-columns: 72px repeat(3, 110px);
+    gap: 8px 12px;
+    align-items: center;
+    max-width: 520px;
+  }
+  .cal-gas-grid .field { text-align: center; }
   #feed-extras { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-width: 420px; }
   #feed-extras:empty { display: none; }
   .feed-extra { display: grid; grid-template-columns: 1fr 120px auto; gap: 8px; align-items: center; }
   #feed-add { margin-top: 10px; }
   table.k-table {
     border-collapse: collapse;
-    margin-top: 8px;
+    margin: 10px 0 12px;
     min-width: 420px;
   }
   table.k-table th, table.k-table td {
@@ -216,7 +255,7 @@
     align-items: flex-start;
   }
   label.field { color: var(--muted); }
-  input[type="text"], input[type="number"], select {
+  input[type="text"], input[type="number"], select, textarea {
     background: var(--panel);
     color: var(--ink);
     border: 1px solid var(--line);
@@ -237,18 +276,18 @@
   .run-file input { flex: 1; min-width: 0; }
   .json-ext { color: var(--muted); }
   .var-actions select { width: auto; min-width: 280px; }
-  select option { background: #1c1917; color: #fafaf9; }
+  select option { background: #1c1917; color: #e7e5e4; }
   #var-status { color: var(--muted); margin-top: 8px; }
   .topbar {
     position: sticky;
     top: 0;
     z-index: 5;
     background: var(--bg);
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--line);
   }
   h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
   .sub { color: var(--muted); margin-top: 4px; }
+  #sub-start { display: block; }
+  #sub-start[hidden] { display: none; }
   .live-dot {
     position: relative;
     display: inline-block;
@@ -275,17 +314,26 @@
     50% { transform: scale(1); opacity: 1; }
     100% { transform: scale(0.72); opacity: 0.35; }
   }
-  .ranges { display: flex; gap: 6px; }
+  .ranges { display: flex; gap: 6px; margin-bottom: 8px; }
+  .range-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .range-stack .ding-row { margin: 0; }
+  .brand-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
   .phone-qr {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 4px;
+    gap: 2px;
     color: var(--muted);
     font-size: 11px;
     line-height: 1.2;
   }
-  .phone-qr svg { display: block; width: 120px; height: 120px; border-radius: 4px; }
+  .phone-qr span { display: block; width: 72px; text-align: center; white-space: nowrap; }
+  .phone-qr svg { display: block; width: 72px; height: 72px; border-radius: 2px; }
   body.public-mobile .phone-qr { display: none; }
   button {
     background: transparent;
@@ -316,7 +364,21 @@
   .swatch { width: 16px; height: 0; border-top: 2px solid; display: inline-block; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
   .exclude-row { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; color: var(--muted); font-size: 13px; }
-  .ding-row { margin-top: 0; color: var(--ink); }
+  .ding-row { margin: 0; color: var(--ink); }
+  .ding-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-top: 0;
+    padding: 0;
+  }
+  body.public-mobile .ding-button { display: none; }
+  .ding-button svg { display: block; }
+  .ding-button .ding-slash { display: none; }
+  .ding-button[aria-pressed="false"] .ding-slash { display: block; }
+  .ding-button[aria-pressed="false"] .ding-waves { display: none; }
   .exclude-row input[type="range"] {
     -webkit-appearance: none;
     appearance: none;
@@ -354,6 +416,7 @@
   .swatch.band.pair { background: rgba(125, 211, 252, 0.4); }
   .swatch.dash { border-top-style: dashed; }
   canvas { width: 100%; height: 220px; background: var(--panel); display: block; }
+  #cal-curve { width: 100%; max-width: 760px; height: 480px; background: #0A1018; margin: 0 0 18px; }
   #phone { display: none; }
   .phone-tabs {
     display: flex;
@@ -371,7 +434,6 @@
   .phone-conversion { padding: 0 16px; }
   .phone-conversion canvas,
   .feed-scroller canvas { height: min(420px, 52vh); }
-  .phone-conversion .legend { margin-top: 8px; }
   .feed-scroller { display: block; }
   .feed-scroller > section {
     margin: 0;
@@ -388,9 +450,12 @@
     padding: 12px 16px 4px;
   }
   body.public-mobile .titleblock { grid-column: 1; grid-row: 1; }
+  body.public-mobile .head-right { display: contents; }
   body.public-mobile .head-end { display: contents; }
+  body.public-mobile .brand-side { display: contents; }
+  body.public-mobile .header-rule { display: none; }
   body.public-mobile .view-mode-toggle { grid-column: 2; grid-row: 1; align-self: start; }
-  body.public-mobile .ranges { display: none; }
+  body.public-mobile .range-stack { display: none; }
   body.public-mobile h1 { font-size: 17px; }
   body.public-mobile .tabs,
   body.public-mobile .logo,
@@ -400,12 +465,36 @@
   body.public-mobile #pfd,
   body.public-mobile #analysis,
   body.public-mobile #cal,
+  body.public-mobile #inputs,
   body.public-mobile #info,
+  body.public-mobile #equations,
   body.public-mobile .credit { display: none !important; }
   body.public-mobile #phone { display: block; }
   #analysis { padding: 4px 28px 28px; }
   #analysis h2 { margin: 22px 0 6px; }
-  #analysis h2:first-child { margin-top: 4px; }
+  #analysis h2:first-child,
+  #analysis .analysis-actions + h2 { margin-top: 4px; }
+  .analysis-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 0 0 260px;
+    gap: 14px;
+    margin: 0;
+    padding: 12px 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  .analysis-actions .exclude-row { margin: 0; flex-wrap: wrap; }
+  .analysis-actions .action-status { color: var(--muted); font-size: 13px; }
+  .cal-save-row { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; }
+  #cal-save-status { color: var(--muted); }
+  .analysis-actions button { width: 100%; }
+  .results-layout { display: flex; align-items: flex-start; gap: 18px; }
+  .results-main { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+  #cal .analysis-actions { flex: 0 0 auto; width: max-content; align-self: flex-start; }
+  body.public-mobile .analysis-actions { display: none !important; }
+  #lab-notes { width: 100%; max-width: 720px; min-height: 320px; resize: vertical; }
   #analysis canvas { width: 100%; height: 320px; background: var(--panel); display: block; }
   #analysis .chart-row {
     display: flex;
@@ -436,16 +525,19 @@
     font-variant-numeric: tabular-nums;
   }
   table.analysis th.hide, table.analysis td.hide { width: 3.2em; text-align: center; padding-right: 8px; }
+  table.analysis th.use, table.analysis td.use { text-align: left; white-space: nowrap; padding-right: 16px; }
+  table.analysis td.use select { width: auto; min-width: 9.5em; max-width: 16em; }
+  table.analysis th.file, table.analysis td.file,
   table.analysis th.when, table.analysis td.when,
   table.analysis th.range, table.analysis td.range { text-align: left; }
   table.analysis.is-consolidated {
-    width: 440px;
+    width: 390px;
     max-width: 100%;
   }
   table.analysis.is-consolidated th,
   table.analysis.is-consolidated td {
     text-align: center;
-    padding: 8px;
+    padding: 6px 7px;
   }
   table.analysis.is-consolidated td.flow { font-weight: 600; }
   @keyframes fresh-glow {
@@ -504,6 +596,8 @@
     font-variant-numeric: tabular-nums;
   }
   footer { color: var(--muted); font-size: 12px; padding: 4px 28px 4px; }
+  footer strong { color: var(--ink); font-weight: 700; }
+  footer .readout-dot { margin: 0 0.55em; }
   .credit {
     position: fixed;
     left: 0;
@@ -571,87 +665,16 @@
     border: 2px solid #1c1917;
     cursor: grab;
   }
-  /* Floating lab notes — same chrome as the dashbird scratch pad */
-  .dev-sticky-note {
-    position: fixed;
-    width: 240px;
-    z-index: 18;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 0 1px #4a3528;
-    border-radius: 2px;
-    overflow: visible;
-    font-family: "Segoe UI", sans-serif;
-  }
-  .dev-sticky-note__header {
-    display: flex;
-    align-items: center;
-    background: #332418;
-    border-bottom: 1px solid #4a3528;
-    border-radius: 2px 2px 0 0;
-    overflow: hidden;
-  }
-  .dev-sticky-note__header--collapsed {
-    border-bottom: none;
-    border-radius: 2px;
-  }
-  .dev-sticky-note__drag {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-    cursor: grab;
-    user-select: none;
-    touch-action: none;
-  }
-  .dev-sticky-note__drag:active { cursor: grabbing; }
-  .dev-sticky-note__title {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: #d4a574;
-  }
-  .dev-sticky-note__collapse {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px 6px;
-    border: none;
-    background: transparent;
-    color: #8b6b52;
-    cursor: pointer;
-  }
-  .dev-sticky-note__collapse:hover { color: #d4a574; }
-  .dev-sticky-note__body {
-    background: #261c14;
-    border-radius: 0 0 2px 2px;
-    overflow: hidden;
-  }
-  .dev-sticky-note__textarea {
-    display: block;
-    width: 100%;
-    min-height: 120px;
-    max-height: 280px;
-    padding: 8px 10px;
-    border: none;
-    outline: none;
-    resize: vertical;
-    background: #261c14;
-    color: #d4c4b0;
-    font-size: 12px;
-    line-height: 1.45;
-    font-family: inherit;
-    box-sizing: border-box;
-  }
-  .dev-sticky-note__textarea::placeholder { color: #6b5242; }
 </style>
 </head>
 <body>
 <div class="topbar">
 <header>
-  <img class="logo" src="/igit.png" alt="Stony Brook University Institute of Gas Innovation and Technology">
   <div class="titleblock">
-    <h1>Mini pilot process trend</h1>
-    <div class="sub" id="sub"><span class="live-dot" hidden></span><span id="sub-text">Loading today’s run…</span></div>
+    <h1>Mini Pilot Live Analysis</h1>
+    <div class="sub" id="sub"><span class="live-dot" hidden></span><span id="sub-text">Loading today’s run…</span><span id="sub-start" hidden></span></div>
   </div>
+  <div class="head-right">
   <div class="head-end">
     <div class="view-mode-toggle" id="view-mode" aria-label="Desktop or mobile view">
       <button type="button" data-view="desktop" aria-label="View desktop" title="View desktop" aria-pressed="true">
@@ -661,24 +684,38 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M8 2.75h8a1.75 1.75 0 0 1 1.75 1.75v15a1.75 1.75 0 0 1-1.75 1.75H8A1.75 1.75 0 0 1 6.25 19.5v-15A1.75 1.75 0 0 1 8 2.75z"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M10.5 18.25h3"/></svg>
       </button>
     </div>
+  </div>
+  <div class="brand-side">
+  <img class="logo" src="/igit.png" alt="Stony Brook University Institute of Gas Innovation and Technology">
     <div class="phone-qr" title="Scan to open minipilot.jayhasty.com">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges" aria-hidden="true"><rect width="33" height="33" fill="#ffffff"/><path fill="#1c1917" d="M2 2h7v1h-7z M10 2h1v1h-1z M12 2h1v1h-1z M15 2h3v1h-3z M20 2h3v1h-3z M24 2h7v1h-7z M2 3h1v1h-1z M8 3h1v1h-1z M10 3h2v1h-2z M14 3h2v1h-2z M18 3h2v1h-2z M22 3h1v1h-1z M24 3h1v1h-1z M30 3h1v1h-1z M2 4h1v1h-1z M4 4h3v1h-3z M8 4h1v1h-1z M11 4h1v1h-1z M13 4h1v1h-1z M18 4h1v1h-1z M20 4h2v1h-2z M24 4h1v1h-1z M26 4h3v1h-3z M30 4h1v1h-1z M2 5h1v1h-1z M4 5h3v1h-3z M8 5h1v1h-1z M10 5h5v1h-5z M16 5h2v1h-2z M19 5h1v1h-1z M21 5h1v1h-1z M24 5h1v1h-1z M26 5h3v1h-3z M30 5h1v1h-1z M2 6h1v1h-1z M4 6h3v1h-3z M8 6h1v1h-1z M11 6h2v1h-2z M16 6h1v1h-1z M18 6h4v1h-4z M24 6h1v1h-1z M26 6h3v1h-3z M30 6h1v1h-1z M2 7h1v1h-1z M8 7h1v1h-1z M13 7h1v1h-1z M15 7h1v1h-1z M17 7h3v1h-3z M21 7h2v1h-2z M24 7h1v1h-1z M30 7h1v1h-1z M2 8h7v1h-7z M10 8h1v1h-1z M12 8h1v1h-1z M14 8h1v1h-1z M16 8h1v1h-1z M18 8h1v1h-1z M20 8h1v1h-1z M22 8h1v1h-1z M24 8h7v1h-7z M10 9h1v1h-1z M12 9h1v1h-1z M14 9h1v1h-1z M17 9h4v1h-4z M22 9h1v1h-1z M2 10h1v1h-1z M4 10h2v1h-2z M7 10h3v1h-3z M12 10h1v1h-1z M15 10h1v1h-1z M17 10h1v1h-1z M19 10h2v1h-2z M22 10h1v1h-1z M24 10h1v1h-1z M27 10h1v1h-1z M29 10h2v1h-2z M5 11h1v1h-1z M7 11h1v1h-1z M11 11h7v1h-7z M21 11h2v1h-2z M24 11h3v1h-3z M30 11h1v1h-1z M2 12h2v1h-2z M5 12h1v1h-1z M8 12h2v1h-2z M12 12h4v1h-4z M18 12h3v1h-3z M28 12h2v1h-2z M4 13h2v1h-2z M9 13h3v1h-3z M13 13h1v1h-1z M18 13h1v1h-1z M21 13h1v1h-1z M24 13h1v1h-1z M26 13h1v1h-1z M30 13h1v1h-1z M2 14h1v1h-1z M6 14h7v1h-7z M16 14h2v1h-2z M19 14h1v1h-1z M27 14h2v1h-2z M2 15h4v1h-4z M10 15h1v1h-1z M16 15h1v1h-1z M18 15h1v1h-1z M20 15h2v1h-2z M24 15h1v1h-1z M28 15h3v1h-3z M4 16h3v1h-3z M8 16h3v1h-3z M13 16h3v1h-3z M17 16h2v1h-2z M21 16h1v1h-1z M26 16h1v1h-1z M28 16h3v1h-3z M2 17h1v1h-1z M5 17h1v1h-1z M7 17h1v1h-1z M12 17h1v1h-1z M14 17h1v1h-1z M16 17h1v1h-1z M18 17h1v1h-1z M21 17h1v1h-1z M25 17h1v1h-1z M29 17h1v1h-1z M2 18h2v1h-2z M5 18h1v1h-1z M8 18h2v1h-2z M13 18h1v1h-1z M16 18h3v1h-3z M21 18h3v1h-3z M25 18h3v1h-3z M29 18h1v1h-1z M3 19h3v1h-3z M7 19h1v1h-1z M9 19h1v1h-1z M14 19h1v1h-1z M16 19h1v1h-1z M18 19h2v1h-2z M22 19h1v1h-1z M25 19h1v1h-1z M27 19h3v1h-3z M2 20h1v1h-1z M5 20h4v1h-4z M10 20h1v1h-1z M12 20h2v1h-2z M15 20h5v1h-5z M24 20h3v1h-3z M28 20h1v1h-1z M5 21h3v1h-3z M9 21h1v1h-1z M11 21h3v1h-3z M15 21h2v1h-2z M19 21h1v1h-1z M21 21h1v1h-1z M25 21h2v1h-2z M28 21h1v1h-1z M3 22h2v1h-2z M7 22h2v1h-2z M10 22h2v1h-2z M15 22h2v1h-2z M18 22h3v1h-3z M22 22h7v1h-7z M10 23h1v1h-1z M14 23h1v1h-1z M17 23h2v1h-2z M20 23h1v1h-1z M22 23h1v1h-1z M26 23h5v1h-5z M2 24h7v1h-7z M10 24h2v1h-2z M14 24h1v1h-1z M16 24h2v1h-2z M21 24h2v1h-2z M24 24h1v1h-1z M26 24h2v1h-2z M29 24h1v1h-1z M2 25h1v1h-1z M8 25h1v1h-1z M10 25h2v1h-2z M14 25h4v1h-4z M20 25h3v1h-3z M26 25h2v1h-2z M2 26h1v1h-1z M4 26h3v1h-3z M8 26h1v1h-1z M11 26h4v1h-4z M19 26h1v1h-1z M22 26h5v1h-5z M28 26h1v1h-1z M30 26h1v1h-1z M2 27h1v1h-1z M4 27h3v1h-3z M8 27h1v1h-1z M10 27h1v1h-1z M13 27h1v1h-1z M15 27h1v1h-1z M22 27h2v1h-2z M25 27h3v1h-3z M29 27h1v1h-1z M2 28h1v1h-1z M4 28h3v1h-3z M8 28h1v1h-1z M10 28h3v1h-3z M14 28h1v1h-1z M16 28h1v1h-1z M19 28h2v1h-2z M25 28h1v1h-1z M28 28h1v1h-1z M30 28h1v1h-1z M2 29h1v1h-1z M8 29h1v1h-1z M11 29h2v1h-2z M15 29h1v1h-1z M17 29h2v1h-2z M21 29h2v1h-2z M24 29h4v1h-4z M29 29h1v1h-1z M2 30h7v1h-7z M10 30h2v1h-2z M13 30h1v1h-1z M15 30h1v1h-1z M17 30h1v1h-1z M20 30h5v1h-5z M26 30h1v1h-1z M29 30h1v1h-1z"/></svg>
-      <span>minipilot.jayhasty.com</span>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges" aria-hidden="true"><rect width="33" height="33" fill="#0c0a09"/><path fill="#c4bfba" d="M2 2h7v1h-7z M10 2h1v1h-1z M12 2h1v1h-1z M15 2h3v1h-3z M20 2h3v1h-3z M24 2h7v1h-7z M2 3h1v1h-1z M8 3h1v1h-1z M10 3h2v1h-2z M14 3h2v1h-2z M18 3h2v1h-2z M22 3h1v1h-1z M24 3h1v1h-1z M30 3h1v1h-1z M2 4h1v1h-1z M4 4h3v1h-3z M8 4h1v1h-1z M11 4h1v1h-1z M13 4h1v1h-1z M18 4h1v1h-1z M20 4h2v1h-2z M24 4h1v1h-1z M26 4h3v1h-3z M30 4h1v1h-1z M2 5h1v1h-1z M4 5h3v1h-3z M8 5h1v1h-1z M10 5h5v1h-5z M16 5h2v1h-2z M19 5h1v1h-1z M21 5h1v1h-1z M24 5h1v1h-1z M26 5h3v1h-3z M30 5h1v1h-1z M2 6h1v1h-1z M4 6h3v1h-3z M8 6h1v1h-1z M11 6h2v1h-2z M16 6h1v1h-1z M18 6h4v1h-4z M24 6h1v1h-1z M26 6h3v1h-3z M30 6h1v1h-1z M2 7h1v1h-1z M8 7h1v1h-1z M13 7h1v1h-1z M15 7h1v1h-1z M17 7h3v1h-3z M21 7h2v1h-2z M24 7h1v1h-1z M30 7h1v1h-1z M2 8h7v1h-7z M10 8h1v1h-1z M12 8h1v1h-1z M14 8h1v1h-1z M16 8h1v1h-1z M18 8h1v1h-1z M20 8h1v1h-1z M22 8h1v1h-1z M24 8h7v1h-7z M10 9h1v1h-1z M12 9h1v1h-1z M14 9h1v1h-1z M17 9h4v1h-4z M22 9h1v1h-1z M2 10h1v1h-1z M4 10h2v1h-2z M7 10h3v1h-3z M12 10h1v1h-1z M15 10h1v1h-1z M17 10h1v1h-1z M19 10h2v1h-2z M22 10h1v1h-1z M24 10h1v1h-1z M27 10h1v1h-1z M29 10h2v1h-2z M5 11h1v1h-1z M7 11h1v1h-1z M11 11h7v1h-7z M21 11h2v1h-2z M24 11h3v1h-3z M30 11h1v1h-1z M2 12h2v1h-2z M5 12h1v1h-1z M8 12h2v1h-2z M12 12h4v1h-4z M18 12h3v1h-3z M28 12h2v1h-2z M4 13h2v1h-2z M9 13h3v1h-3z M13 13h1v1h-1z M18 13h1v1h-1z M21 13h1v1h-1z M24 13h1v1h-1z M26 13h1v1h-1z M30 13h1v1h-1z M2 14h1v1h-1z M6 14h7v1h-7z M16 14h2v1h-2z M19 14h1v1h-1z M27 14h2v1h-2z M2 15h4v1h-4z M10 15h1v1h-1z M16 15h1v1h-1z M18 15h1v1h-1z M20 15h2v1h-2z M24 15h1v1h-1z M28 15h3v1h-3z M4 16h3v1h-3z M8 16h3v1h-3z M13 16h3v1h-3z M17 16h2v1h-2z M21 16h1v1h-1z M26 16h1v1h-1z M28 16h3v1h-3z M2 17h1v1h-1z M5 17h1v1h-1z M7 17h1v1h-1z M12 17h1v1h-1z M14 17h1v1h-1z M16 17h1v1h-1z M18 17h1v1h-1z M21 17h1v1h-1z M25 17h1v1h-1z M29 17h1v1h-1z M2 18h2v1h-2z M5 18h1v1h-1z M8 18h2v1h-2z M13 18h1v1h-1z M16 18h3v1h-3z M21 18h3v1h-3z M25 18h3v1h-3z M29 18h1v1h-1z M3 19h3v1h-3z M7 19h1v1h-1z M9 19h1v1h-1z M14 19h1v1h-1z M16 19h1v1h-1z M18 19h2v1h-2z M22 19h1v1h-1z M25 19h1v1h-1z M27 19h3v1h-3z M2 20h1v1h-1z M5 20h4v1h-4z M10 20h1v1h-1z M12 20h2v1h-2z M15 20h5v1h-5z M24 20h3v1h-3z M28 20h1v1h-1z M5 21h3v1h-3z M9 21h1v1h-1z M11 21h3v1h-3z M15 21h2v1h-2z M19 21h1v1h-1z M21 21h1v1h-1z M25 21h2v1h-2z M28 21h1v1h-1z M3 22h2v1h-2z M7 22h2v1h-2z M10 22h2v1h-2z M15 22h2v1h-2z M18 22h3v1h-3z M22 22h7v1h-7z M10 23h1v1h-1z M14 23h1v1h-1z M17 23h2v1h-2z M20 23h1v1h-1z M22 23h1v1h-1z M26 23h5v1h-5z M2 24h7v1h-7z M10 24h2v1h-2z M14 24h1v1h-1z M16 24h2v1h-2z M21 24h2v1h-2z M24 24h1v1h-1z M26 24h2v1h-2z M29 24h1v1h-1z M2 25h1v1h-1z M8 25h1v1h-1z M10 25h2v1h-2z M14 25h4v1h-4z M20 25h3v1h-3z M26 25h2v1h-2z M2 26h1v1h-1z M4 26h3v1h-3z M8 26h1v1h-1z M11 26h4v1h-4z M19 26h1v1h-1z M22 26h5v1h-5z M28 26h1v1h-1z M30 26h1v1h-1z M2 27h1v1h-1z M4 27h3v1h-3z M8 27h1v1h-1z M10 27h1v1h-1z M13 27h1v1h-1z M15 27h1v1h-1z M22 27h2v1h-2z M25 27h3v1h-3z M29 27h1v1h-1z M2 28h1v1h-1z M4 28h3v1h-3z M8 28h1v1h-1z M10 28h3v1h-3z M14 28h1v1h-1z M16 28h1v1h-1z M19 28h2v1h-2z M25 28h1v1h-1z M28 28h1v1h-1z M30 28h1v1h-1z M2 29h1v1h-1z M8 29h1v1h-1z M11 29h2v1h-2z M15 29h1v1h-1z M17 29h2v1h-2z M21 29h2v1h-2z M24 29h4v1h-4z M29 29h1v1h-1z M2 30h7v1h-7z M10 30h2v1h-2z M13 30h1v1h-1z M15 30h1v1h-1z M17 30h1v1h-1z M20 30h5v1h-5z M26 30h1v1h-1z M29 30h1v1h-1z"/></svg>
+      <span>mobile view</span>
     </div>
-    <div class="ranges" id="ranges">
-      <button data-range="run">Full run</button>
-      <button data-range="60" class="on">Last hour</button>
-    </div>
+  </div>
   </div>
 </header>
 <div class="tabs">
   <button type="button" id="tab-trend" class="on">Trend</button>
   <button type="button" id="tab-analysis">Analysis</button>
-  <button type="button" id="tab-cal">Calibration / inputs</button>
+  <button type="button" id="tab-cal">Calibration</button>
+  <button type="button" id="tab-inputs">Inputs</button>
   <button type="button" id="tab-pfd">Process Flow Diagram</button>
-  <button type="button" id="tab-info" class="lab-only">App info</button>
+  <button type="button" id="tab-equations">Equations</button>
+  <button type="button" id="tab-info" class="lab-only">Settings</button>
+  <button type="button" id="ding-toggle" class="ding-button" aria-pressed="true" aria-label="Analysis Ding" title="Analysis Ding">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" d="M4 9.5h2.6L11 6v12l-4.4-3.5H4z"/>
+      <path class="ding-waves" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M15 9.2a3.2 3.2 0 0 1 0 5.6M17.6 7a6 6 0 0 1 0 10"/>
+      <path class="ding-slash" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M5 5l14 14"/>
+    </svg>
+  </button>
 </div>
+<div class="header-rule"></div>
 <div class="window" id="window">
+  <div class="ranges" id="ranges">
+    <button data-range="run">Full run</button>
+    <button data-range="60" class="on">Last hour</button>
+  </div>
   <div class="window-labels">
     <span id="win-start">Start</span>
     <span id="win-end">End</span>
@@ -702,21 +739,21 @@
       <section data-group="conversion">
         <canvas id="phone-conversion-canvas"></canvas>
       </section>
-      <div class="legend" id="phone-conversion-legend"></div>
     </div>
   </section>
   <section class="phone-pane" data-phone-pane="variables" hidden>
-    <p class="cal-note phone-note">Scroll for temperature, pressure, inlet flow, and outlet flow. Each chart runs from the first injection through the end of the run.</p>
+    <p class="cal-note phone-note">Scroll for reactor temperature and pressure, inlet flow, and outlet flow. Each chart runs from the first injection through the end of the run.</p>
     <div id="phone-feeds" class="feed-scroller"></div>
   </section>
   <section class="phone-pane" data-phone-pane="table" hidden>
+    <p class="cal-note" data-cal-slopes></p>
     <div class="phone-table-wrap">
       <table class="analysis is-consolidated" id="phone-table">
         <thead>
           <tr>
-            <th class="range">Pressure (psi)</th>
-            <th class="range">Temperature (°C)</th>
-            <th>Flow rate (SCCM)</th>
+            <th class="range">Reactor Pressure (psi)</th>
+            <th class="range">Reactor Temp (°C)</th>
+            <th>Inlet Brooks N2 (SCCM)</th>
             <th>Carbon conversion (%)</th>
           </tr>
         </thead>
@@ -729,99 +766,89 @@
 <footer id="foot"></footer>
 <section id="pfd" hidden>
   <div class="pfd-switch" role="tablist" aria-label="Mini-pilot configuration">
+    <button type="button" id="pfd-packed" role="tab" aria-selected="false">Packed tube reactor</button>
     <button type="button" id="pfd-stirred" class="on" role="tab" aria-selected="true">Stirred reactor</button>
-    <button type="button" id="pfd-packed" role="tab" aria-selected="false">Packed bed reactor</button>
   </div>
   <div id="pfd-stirred-view">
-    <p class="cal-note" id="pfd-when">Latest sample loads with the trend.</p>
+    <p class="cal-note">Stirred reactor screen. The live channels are the packed tube.</p>
     <div class="pfd-fig">
       <img src="/specview-stirred.png" alt="Parr SpecView process graphic, stirred reactor">
-      <span class="pill" id="pfd-press" style="left:49.7%;top:2.0%" title="PT and PG, reactor pressure">—</span>
-      <span class="pill wait" id="pfd-n2" style="left:32.7%;top:8.7%" title="Nitrogen MFC. The log has one inlet flow and does not name this face.">—</span>
-      <span class="pill wait" id="pfd-h2" style="left:32.7%;top:26.4%" title="Hydrogen MFC. The log has one inlet flow and does not name this face.">—</span>
-      <span class="pill wait" id="pfd-rpm" style="left:76.3%;top:11.7%" title="Stirring speed. Not in the live log.">—</span>
-      <span class="pill wait" id="pfd-cool" style="left:61.9%;top:32.6%" title="Cooling output. Not in the live log.">—</span>
-      <span class="pill" id="pfd-rt" style="left:91.7%;top:26.4%" title="Reactor TC and TIC">—</span>
-      <span class="pill" id="pfd-rheat" style="left:91.9%;top:51.9%" title="Reactor heater output">—</span>
-      <span class="pill" id="pfd-ip" style="left:88.7%;top:65.1%" title="I/P output, pressure output">—</span>
-      <span class="pill wait" id="pfd-st" style="left:76.0%;top:75.1%" title="Separator temperature. Not in the live log.">—</span>
-      <span class="pill wait" id="pfd-sheat" style="left:58.0%;top:82.1%" title="Separator heater output. Not in the live log.">—</span>
-      <span class="pill wait" id="pfd-sol-n2" style="left:10.4%;top:11.0%" title="Nitrogen solenoid. Open and closed are not in the live log.">—</span>
-      <span class="pill wait" id="pfd-sol-h2" style="left:10.4%;top:28.7%" title="Hydrogen solenoid. Open and closed are not in the live log.">—</span>
-      <span class="pill wait" id="pfd-sol-purge" style="left:9.7%;top:46.5%" title="Purge solenoid. Open and closed are not in the live log.">—</span>
+    </div>
+  </div>
+  <div id="pfd-packed-view" hidden>
+    <p class="cal-note" id="pfd-when">Latest sample loads with the trend. Reactor temperature is the top thermocouple.</p>
+    <div class="pfd-fig">
+      <img src="/specview-packed.png" alt="Parr SpecView process graphic, packed tube reactor">
+      <span class="pill" id="pfd-n2" style="left:40.2%;top:10.2%" title="Inlet Brooks N2">—</span>
+      <span class="pill" id="pfd-h2" style="left:40.2%;top:27.9%" title="Inlet Brooks H2">—</span>
+      <span class="pill" id="pfd-press" style="left:56%;top:2.8%" title="Reactor Pressure">—</span>
+      <span class="pill" id="pfd-rt" style="left:82.1%;top:5.4%" title="Reactor temperature, top thermocouple">—</span>
+      <span class="pill" id="pfd-ip" style="left:94.1%;top:61.2%" title="I/P output, pressure output">—</span>
     </div>
     <table class="pfd-map">
       <thead>
         <tr><th>Place on the drawing</th><th>Live value</th></tr>
       </thead>
       <tbody>
-        <tr><td>Nitrogen MFC and hydrogen MFC, sccm</td><td>A pill sits on each readout. The log has one series, <code>inlet flow</code> (Flow1, AIs-.Module5 Inp2), and does not say which face is nitrogen and which is hydrogen, so both pills stay blank.</td></tr>
-        <tr><td>PT and PG</td><td><code>reactor pressure</code> (Loop4.Process Value, L4PV)</td></tr>
-        <tr><td>Reactor TC and TIC</td><td><code>Reactor</code> (Loop1.Process Value, L1PV)</td></tr>
-        <tr><td>Reactor heater output</td><td><code>Reactor output</code> (Loop1.Output, L1Out)</td></tr>
-        <tr><td>I/P on the line to the separator</td><td><code>Pressure output</code> (Loop4.Output, L4Out)</td></tr>
-        <tr><td>Stirring speed, cooling output, separator temperature, separator heater</td><td>Drawn where the SpecView screen shows them. No channel in the live log yet.</td></tr>
-        <tr><td>Solenoid position, NC and NO</td><td>Equipment on the screen. Open and closed are not in the live log.</td></tr>
+        <tr><td>Nitrogen MFC</td><td><code>Inlet Brooks N2</code></td></tr>
+        <tr><td>Hydrogen MFC</td><td><code>Inlet Brooks H2</code></td></tr>
+        <tr><td>PT and PG</td><td><code>Reactor Pressure</code></td></tr>
+        <tr><td>Top thermocouple</td><td><code>Reactor Temp</code>. The thermocouples below it are not used.</td></tr>
+        <tr><td>I/P</td><td><code>Pressure output</code></td></tr>
       </tbody>
     </table>
   </div>
-  <div id="pfd-packed-view" hidden>
-    <p class="cal-note">The packed-bed drawing is not here yet. This view stays blank until that print is added.</p>
-  </div>
 </section>
 <section id="analysis" hidden>
+  <h2>Results</h2>
+  <p class="cal-note" id="analysis-cal-updated"></p>
+  <div class="results-layout">
+    <div class="results-main">
+      <p class="cal-note" id="analysis-feed"></p>
+      <table class="analysis is-consolidated" id="analysis-table">
+        <thead>
+          <tr>
+            <th class="range">Reactor Pressure (psi)</th>
+            <th class="range">Reactor Temp (°C)</th>
+            <th>Inlet Brooks N2 (SCCM)</th>
+            <th>Carbon conversion (%)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <aside class="analysis-actions">
+      <button type="button" id="download-table" class="lab-only">Download all results</button>
+      <span id="table-status" class="action-status"></span>
+      <div class="exclude-row">
+        <span>Excluded points</span>
+        <input id="show-excluded" type="range" min="0" max="1" step="1" value="0" aria-label="Show excluded points">
+        <span id="show-excluded-label">Hidden</span>
+      </div>
+      <div class="exclude-row">
+        <span>Consolidate table</span>
+        <input id="consolidate" type="range" min="0" max="1" step="1" value="1" aria-label="Consolidate table">
+      </div>
+    </aside>
+  </div>
   <h2>Carbon conversion</h2>
-  <p class="cal-note">Temperature and inlet flow are at reactor exit, after the 1 L dead volume. Point color is that inlet flow. Each line fits conversion against temperature for one inlet flow, rounded to the nearest 100 SCCM. In each equation, y is carbon conversion (%) and x is temperature at exit (°C). Hiding a row drops that injection from this chart, the carbon balance chart, and these fits.</p>
   <div class="chart-row">
     <section data-group="conversion">
       <canvas id="conversion-canvas"></canvas>
     </section>
-    <div class="legend legend-side" id="conversion-legend"></div>
-  </div>
-  <h2>Results Table</h2>
-  <p class="cal-note" id="analysis-feed"></p>
-  <div class="exclude-row">
-    <span>Consolidate table</span>
-    <input id="consolidate" type="range" min="0" max="1" step="1" value="1" aria-label="Consolidate table">
-  </div>
-  <table class="analysis is-consolidated" id="analysis-table">
-    <thead>
-      <tr>
-        <th class="range">Pressure (psi)</th>
-        <th class="range">Temperature (°C)</th>
-        <th>Flow rate (SCCM)</th>
-        <th>Carbon conversion (%)</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
-  <div class="exclude-row">
-    <span>Excluded points</span>
-    <input id="show-excluded" type="range" min="0" max="1" step="1" value="0" aria-label="Show excluded points">
-    <span id="show-excluded-label">Hidden</span>
   </div>
   <h2>Carbon balance</h2>
-  <p class="cal-note">Carbon in is the inlet flow times the feed carbon. Carbon out is the product-gas mass flow times the GC carbon (CO + CO2 + CH4). Both are sccm of carbon. The gap between the lines is what conversion treats as reacted carbon. Shaded bands are where that gap has to be corrected before it is called conversion.</p>
   <div class="chart-row">
     <section data-group="balance">
       <canvas id="balance-canvas"></canvas>
     </section>
-    <div class="legend legend-side" id="balance-legend">
-      <span><i class="swatch" style="border-top-color:#fdba74"></i>Carbon in</span>
-      <span><i class="swatch" style="border-top-color:#7dd3fc"></i>Carbon out</span>
-      <span><i class="swatch band bypass"></i>Bypass to pressure</span>
-      <span><i class="swatch band blow"></i>Blowdown</span>
-      <span><i class="swatch band pair"></i>Inlet and outlet are different parcels</span>
-    </div>
   </div>
-  <p class="cal-note" id="balance-readout">Move across the graph to read an injection.</p>
+  <p class="cal-note" id="balance-readout" hidden></p>
 </section>
-<section id="cal" hidden>
-  <div class="exclude-row ding-row">
-    <span>System ding</span>
-    <input id="ding-toggle" type="range" min="0" max="1" step="1" value="1" aria-label="System ding when results come in">
-  </div>
-  <p class="cal-note">Plays when a new result comes in.</p>
+<section id="inputs" hidden>
+  <h2>Lab notes</h2>
+  <p class="cal-note" id="lab-notes-file">Saves automatically.</p>
+  <textarea id="lab-notes" aria-label="Lab notes"></textarea>
   <h2>Feed gas composition</h2>
   <p class="cal-note">Volume %. The total is checked against 100%.</p>
   <div class="cal-grid k">
@@ -835,42 +862,13 @@
   <button type="button" id="feed-add">+ add gas</button>
   <p id="feed-total" class="cal-note">Total —</p>
   <p id="feed-warn" class="warn" hidden>Feed gas is over 100%.</p>
-
-  <h2>Calibration curve</h2>
-  <p class="cal-note">Trend line y = mx + b, with peak area as y and gas % as x. Gas % = (peak area − b) / m.</p>
-  <div class="cal-grid">
-    <span></span><span class="field">slope (m)</span><span class="field">intercept (y)</span>
-    <span>Carbon monoxide</span>
-    <input id="cal-co-m" type="number" step="any" value="182957" aria-label="CO slope (m)">
-    <input id="cal-co-b" type="number" step="any" value="640679" aria-label="CO intercept (y)">
-    <span>Carbon dioxide</span>
-    <input id="cal-co2-m" type="number" step="any" value="230463" aria-label="CO2 slope (m)">
-    <input id="cal-co2-b" type="number" step="any" value="2399" aria-label="CO2 intercept (y)">
-    <span>Methane</span>
-    <input id="cal-ch4-m" type="number" step="any" value="135976" aria-label="Methane slope (m)">
-    <input id="cal-ch4-b" type="number" step="any" value="6787" aria-label="Methane intercept (y)">
-    <span>Hydrogen</span>
-    <input id="cal-h2-m" type="number" step="any" value="175954" aria-label="Hydrogen slope (m)">
-    <input id="cal-h2-b" type="number" step="any" value="498039" aria-label="Hydrogen intercept (y)">
+  <div class="var-actions">
+    <button type="button" id="feed-save">Save feedgas</button>
   </div>
-
-  <h2>Flow meter K values</h2>
-  <p class="cal-note">The two Brooks meters are the dual feed, side by side. One is calibrated on N2 and the other on H2. These K values are fixed.</p>
-  <table class="k-table">
-    <thead>
-      <tr><th>Gas</th><th>N2 Brooks</th><th>H2 Brooks</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>Hydrogen</td><td>1.008</td><td>1.000</td></tr>
-      <tr><td>Carbon monoxide</td><td>0.995</td><td>0.987</td></tr>
-      <tr><td>Carbon dioxide</td><td>0.773</td><td>0.767</td></tr>
-      <tr><td>Methane</td><td>0.763</td><td>0.757</td></tr>
-      <tr><td>Nitrogen</td><td>1.000</td><td>0.992</td></tr>
-    </tbody>
-  </table>
+  <p id="feed-status" class="cal-note"></p>
 
   <h2>Run variables</h2>
-  <p class="cal-note" id="var-folder-note">Saved in the calibration inputs folder on App info.</p>
+  <p class="cal-note" id="var-folder-note">Saved in the calibration inputs folder on Settings.</p>
   <div class="cal-grid k run-name-row">
     <span>Run name</span>
     <div class="run-file">
@@ -886,11 +884,156 @@
     <button type="button" id="var-load-from">Load from a different location</button>
   </div>
   <p id="var-status"></p>
-  <div class="var-actions">
-    <button type="button" id="download-table">Download table</button>
+  <p class="cal-note">One row per GC injection. Product-gas cells are the median within 30 seconds. Reactor temperature, pressure, and the Brooks inlets are the nearest SpecView sample. Brooks K is calculated from that injection’s gas composition and eased across the window from the previous injection. The 1 L dead volume shifts a second set of those reactor values back by 1 / volumetric flow. Gas % uses the calibration curve, and a gas with no curve is written as peak area. Carbon conversion and the carbon balance use those percents, this feed, the adjusted inlet mass flow, and the product-gas mass flow.</p>
+</section>
+<section id="cal" hidden>
+  <h2>Calibration curve</h2>
+  <canvas id="cal-curve" aria-label="Calibration trend lines"></canvas>
+  <!-- Active fit. area = m × gas% + b. Hydrogen has no line. -->
+  <input id="cal-co-m" type="hidden" value="182471">
+  <input id="cal-co-b" type="hidden" value="657489">
+  <input id="cal-co2-m" type="hidden" value="230270">
+  <input id="cal-co2-b" type="hidden" value="2399">
+  <input id="cal-ch4-m" type="hidden" value="135934">
+  <input id="cal-ch4-b" type="hidden" value="6787">
+  <input id="cal-h2-m" type="hidden" value="">
+  <input id="cal-h2-b" type="hidden" value="">
+  <h2>Calibration gas</h2>
+  <p class="cal-note">Volume % in each calibration gas. Type in "bal" in the last empty cell and press Enter to fill the remaining balance once the other gases in that column are filled.</p>
+  <div class="cal-gas-grid">
+    <span>Name</span>
+    <input id="calgas-a-name" type="text" aria-label="Calibration gas 1 name" autocomplete="off">
+    <input id="calgas-b-name" type="text" aria-label="Calibration gas 2 name" autocomplete="off">
+    <input id="calgas-c-name" type="text" aria-label="Calibration gas 3 name" autocomplete="off">
+    <span>H2</span>
+    <input id="calgas-a-h2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 1 H2 percent">
+    <input id="calgas-b-h2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 2 H2 percent">
+    <input id="calgas-c-h2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 3 H2 percent">
+    <span>CO</span>
+    <input id="calgas-a-co" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 1 CO percent">
+    <input id="calgas-b-co" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 2 CO percent">
+    <input id="calgas-c-co" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 3 CO percent">
+    <span>CO2</span>
+    <input id="calgas-a-co2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 1 CO2 percent">
+    <input id="calgas-b-co2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 2 CO2 percent">
+    <input id="calgas-c-co2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 3 CO2 percent">
+    <span>CH4</span>
+    <input id="calgas-a-ch4" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 1 methane percent">
+    <input id="calgas-b-ch4" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 2 methane percent">
+    <input id="calgas-c-ch4" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 3 methane percent">
+    <span>N2</span>
+    <input id="calgas-a-n2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 1 N2 percent">
+    <input id="calgas-b-n2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 2 N2 percent">
+    <input id="calgas-c-n2" type="text" inputmode="decimal" autocomplete="off" aria-label="Calibration gas 3 N2 percent">
   </div>
-  <p class="cal-note">One row per GC injection. Product-gas cells are the median within 30 seconds. Reactor temperature, pressure, and inlet flow are the nearest SpecView sample. The 1 L dead volume shifts a second set of those reactor values back by 1 / volumetric flow. Gas % uses the calibration curve on this sheet, and a gas with no curve is written as peak area. Carbon conversion uses those percents, this feed, the inlet at exit, and the product-gas mass flow.</p>
-  <p id="table-status"></p>
+  <p id="calgas-total" class="cal-note">Total —</p>
+  <p id="calgas-warn" class="warn" hidden>A calibration gas is over 100%.</p>
+  <div class="cal-save-row">
+    <button type="button" id="cal-save" class="lab-only">Save calibration</button>
+    <span id="cal-save-status"></span>
+  </div>
+  <h2>Injection table</h2>
+  <div class="results-layout">
+    <div class="results-main">
+      <table class="analysis" id="cal-table">
+        <thead>
+          <tr>
+            <th class="use">Cal gas</th>
+            <th class="file">File</th>
+            <th class="when">Injection</th>
+            <th>H2 area (counts)</th>
+            <th>CO area (counts)</th>
+            <th>CO2 area (counts)</th>
+            <th>CH4 area (counts)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <aside class="analysis-actions">
+      <div class="exclude-row">
+        <span>Show hidden</span>
+        <input id="cal-show-hidden" type="range" min="0" max="1" step="1" value="0" aria-label="Show hidden">
+      </div>
+    </aside>
+  </div>
+</section>
+<section id="equations" hidden>
+<p class="cal-note">These are the formulas in <code>live/Trend.cs</code> and <code>live/index.html</code> that turn the raw logs into the injection table, the carbon conversion, and the carbon balance. A number that is typed on Calibration or Inputs is an input to these formulas. The constants below are the ones the program itself uses.</p>
+<h2>Log header names</h2>
+<p>Each channel has one name, the name on the charts. The other columns are the headers in the two SpecView files that name is read from.</p>
+<table class="eq"><thead><tr><th>Name</th><th>*.LOG column</th><th>livelog.csv column</th></tr></thead><tbody><tr><td>Reactor Temp</td><td>Loop1.Process Value</td><td>L1PV</td></tr><tr><td>Reactor Pressure</td><td>Loop4.Process Value</td><td>L4PV</td></tr><tr><td>Inlet Brooks N2</td><td>AIs-.Module5 Inp2</td><td>Flow1</td></tr><tr><td>Inlet Brooks H2</td><td>AIs-.Module5 Inp1</td><td>Flow2</td></tr></tbody></table>
+<h2>1. Injection clock</h2>
+<p>TotalChrom stores the acquisition time in UTC. The table shows Eastern Standard Time.</p>
+<pre>t_EST = t_UTC − 5 × 3600</pre>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>t_EST</code></td><td>Injection time written on the table</td><td>seconds since 1970-01-01, then shown as <code>yyyy-MM-dd HH:mm:ss</code></td></tr><tr><td><code>t_UTC</code></td><td>Acquisition time read from the TotalChrom file</td><td>seconds since 1970-01-01</td></tr><tr><td><code>5</code></td><td>Hours subtracted to go from UTC to EST. The shift is fixed. It does not follow daylight saving time.</td><td>hours</td></tr><tr><td><code>3600</code></td><td>Seconds in one hour</td><td>seconds / hour</td></tr><tr><td><code>5 × 3600</code></td><td>The same shift as one number, 18000</td><td>seconds</td></tr></tbody></table>
+<h2>2. Gas percent from the calibration curve</h2>
+<p>The calibration page stores a line with peak area on the y axis and gas percent on the x axis: <code>area = m × gas% + b</code>. Solving for the gas percent:</p>
+<pre>gas% = (area − b) / m</pre>
+<p>This is applied to CO, CO2, and CH4. Hydrogen is listed as peak area and is not converted to a percent. The percents are not scaled so that they add to 100.</p>
+<p class="cal-note" data-cal-slopes></p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>gas%</code></td><td>Mole percent of that gas in the product, from the calibration line</td><td>mol%</td></tr><tr><td><code>area</code></td><td>Peak area from the TotalChrom peak table. An unnamed peak between 0.7 and 1.1 min with area above 1,000,000 counts is hydrogen. If a gas is named twice, the larger area is kept.</td><td>counts</td></tr><tr><td><code>b</code></td><td>Intercept of that gas’s calibration line. If no intercept is stored, this is 0.</td><td>counts</td></tr><tr><td><code>m</code></td><td>Slope of that gas’s calibration line. A missing or zero slope leaves the cell as peak area instead of mol%.</td><td>counts / mol%</td></tr><tr><td><code>0.7</code> to <code>1.1</code></td><td>Retention-time window for an unnamed peak to be called hydrogen</td><td>min</td></tr><tr><td><code>1,000,000</code></td><td>Smallest area for that unnamed peak to be called hydrogen</td><td>counts</td></tr></tbody></table>
+<h2>3. Median of the product-gas meter</h2>
+<p>For each injection, Cole-Parmer samples from 30 seconds before the injection to 30 seconds after it are collected. With at least 10 samples, pressure, temperature, volumetric flow, and mass flow are each the median. The list is sorted, then:</p>
+<p>Odd count:</p>
+<pre>median = x[(n + 1) / 2]</pre>
+<p>Even count:</p>
+<pre>median = (x[n / 2] + x[n / 2 + 1]) / 2</pre>
+<p>using 1-based positions in the sorted list. Fewer than 10 samples leaves those four cells blank.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>median</code></td><td>Middle value of the window. Pressure, temperature, volumetric flow, and mass flow each get their own median.</td><td>psia for pressure, °C for temperature, LPM for volumetric flow, SLPM (nitrogen equivalent) for mass flow</td></tr><tr><td><code>x</code></td><td>Sorted samples in the window</td><td>same as the median for that channel</td></tr><tr><td><code>n</code></td><td>Number of samples in the window</td><td>count</td></tr><tr><td><code>2</code></td><td>Splits an even list into the two central samples, and averages them</td><td>—</td></tr><tr><td><code>30</code></td><td>Half-width of the window around the injection time</td><td>seconds</td></tr><tr><td><code>10</code></td><td>Minimum sample count. Below this, the four meter cells stay blank.</td><td>count</td></tr></tbody></table>
+<h2>4. Brooks inlet flow</h2>
+<p>The Brooks meter is calibrated for one gas. For a mixture, the logged SCCM is multiplied by K.</p>
+<pre>SCCM_adjusted = SCCM_logged × K</pre>
+<p>Inlet Brooks N2 uses the nitrogen-plate K. Inlet Brooks H2 uses the hydrogen-plate K. A logged reading below 0, or 9000 or higher, is dropped and is not multiplied. The results table column <strong>Inlet Brooks N2</strong> is that meter at the gas-left-reactor time (equation 5), after this multiplication.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>SCCM_adjusted</code></td><td>Flow after the mixture factor</td><td>SCCM (standard cubic centimeters per minute)</td></tr><tr><td><code>SCCM_logged</code></td><td>What the Brooks channel logged, before K</td><td>SCCM</td></tr><tr><td><code>K</code></td><td>Mixture factor for that plate, from the formula below, at that sample’s time</td><td>—</td></tr><tr><td><code>0</code></td><td>Readings below this are treated as blank</td><td>SCCM</td></tr><tr><td><code>9000</code></td><td>Readings at or above this are treated as blank</td><td>SCCM</td></tr></tbody></table>
+<p>K is 100 divided by the sum of (each gas’s mol% divided by that gas’s sensor factor).</p>
+<pre>K = 100 / (H2 / f_H2 + CO / f_CO + CO2 / f_CO2 + CH4 / f_CH4 + N2 / f_N2)</pre>
+<p>A term is left out when that gas’s mol% is 0. If every measured gas is 0, or the denominator is 0, K is 1 and the logged reading is left as-is.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>K</code></td><td>Mixture factor for one Brooks plate. Dimensionless.</td><td>—</td></tr><tr><td><code>100</code></td><td>Full scale of the mole-percent sum in the Brooks mixture formula</td><td>mol%</td></tr><tr><td><code>H2</code>, <code>CO</code>, <code>CO2</code>, <code>CH4</code>, <code>N2</code></td><td>Product-gas mole percents at the time of that flow sample. H2, CO, CO2, and CH4 come from equation 2.</td><td>mol%</td></tr><tr><td><code>f_H2</code>, <code>f_CO</code>, <code>f_CO2</code>, <code>f_CH4</code>, <code>f_N2</code></td><td>Sensor factor for that gas on that plate. Listed in the tables below.</td><td>—</td></tr><tr><td><code>1</code></td><td>K used when there is no composition, or the denominator is 0</td><td>—</td></tr></tbody></table>
+<p>Two plates. Inlet Brooks N2 uses the nitrogen-plate factors. Inlet Brooks H2 uses the hydrogen-plate factors.</p>
+<p>Nitrogen plate (Inlet Brooks N2):</p>
+<table class="eq"><thead><tr><th>Gas</th><th>Factor</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td>Hydrogen</td><td>1.008</td><td>Sensor factor for H2 on the nitrogen plate</td><td>—</td></tr><tr><td>Carbon monoxide</td><td>0.995</td><td>Sensor factor for CO on the nitrogen plate</td><td>—</td></tr><tr><td>Carbon dioxide</td><td>0.773</td><td>Sensor factor for CO2 on the nitrogen plate</td><td>—</td></tr><tr><td>Methane</td><td>0.763</td><td>Sensor factor for CH4 on the nitrogen plate</td><td>—</td></tr><tr><td>Nitrogen</td><td>1.000</td><td>Sensor factor for N2 on the nitrogen plate. The plate’s calibration gas, so the factor is 1.</td><td>—</td></tr></tbody></table>
+<p>Hydrogen plate (Inlet Brooks H2):</p>
+<table class="eq"><thead><tr><th>Gas</th><th>Factor</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td>Hydrogen</td><td>1.000</td><td>Sensor factor for H2 on the hydrogen plate. The plate’s calibration gas, so the factor is 1.</td><td>—</td></tr><tr><td>Carbon monoxide</td><td>0.987</td><td>Sensor factor for CO on the hydrogen plate</td><td>—</td></tr><tr><td>Carbon dioxide</td><td>0.767</td><td>Sensor factor for CO2 on the hydrogen plate</td><td>—</td></tr><tr><td>Methane</td><td>0.757</td><td>Sensor factor for CH4 on the hydrogen plate</td><td>—</td></tr><tr><td>Nitrogen</td><td>0.992</td><td>Sensor factor for N2 on the hydrogen plate</td><td>—</td></tr></tbody></table>
+<p>The composition used for K is not a single value for the whole run. Between two injections the four mol% values ease from one injection to the next, and K is recalculated at each inlet sample. Before the first injection, the first injection’s composition is used. After the last injection, the last injection’s composition is held.</p>
+<p>The blend is a smoothstep, so it leaves each injection at a flat slope and moves in the middle of the gap.</p>
+<pre>u = (t − t_lo) / (t_hi − t_lo)
+u_smooth = u × u × (3 − 2 × u)
+gas% = gas%_lo + (gas%_hi − gas%_lo) × u_smooth</pre>
+<p>The same blend is applied to H2, CO, CO2, and CH4. If the two injection times are equal, <code>u</code> is taken as 1 and the later composition is used.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>u</code></td><td>Fraction of the way from the earlier injection to the later one, before smoothing</td><td>—</td></tr><tr><td><code>u_smooth</code></td><td>Same fraction after smoothstep. 0 at the earlier injection, 1 at the later one.</td><td>—</td></tr><tr><td><code>t</code></td><td>Time of the SpecView sample being corrected</td><td>seconds</td></tr><tr><td><code>t_lo</code></td><td>Time of the earlier injection</td><td>seconds</td></tr><tr><td><code>t_hi</code></td><td>Time of the later injection</td><td>seconds</td></tr><tr><td><code>gas%</code></td><td>Blended mole percent used in K at time <code>t</code></td><td>mol%</td></tr><tr><td><code>gas%_lo</code></td><td>That gas’s mol% at the earlier injection</td><td>mol%</td></tr><tr><td><code>gas%_hi</code></td><td>That gas’s mol% at the later injection</td><td>mol%</td></tr><tr><td><code>3</code></td><td>Smoothstep coefficient</td><td>—</td></tr><tr><td><code>2</code></td><td>Smoothstep coefficient</td><td>—</td></tr></tbody></table>
+<h2>5. Transit time from the reactor to the GC</h2>
+<p>The volume from the end of the reactor to the GC detector is 1 L. Transit time uses the product-gas volumetric flow (the median from equation 3).</p>
+<pre>t_transit = 1 / Q_vol
+t_left = t_injection − round(t_transit × 60)</pre>
+<p>Reactor Temp, Reactor Pressure, and both Brooks inlets at exit are the nearest SpecView sample to <code>t_left</code>. If that sample is more than 30 seconds away, those cells stay blank. A blank or zero volumetric flow leaves the whole exit set blank. The columns labeled at the injection time stay at the injection time.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>t_transit</code></td><td>How long the gas spends between the reactor outlet and the detector</td><td>minutes</td></tr><tr><td><code>1</code></td><td>Dead volume from the end of the reactor to the GC detector. The gas passes the back pressure regulator and the Cole-Parmer meter on the way.</td><td>L</td></tr><tr><td><code>Q_vol</code></td><td>Product-gas volumetric flow, the median in the ±30 s window</td><td>LPM (liters per minute)</td></tr><tr><td><code>t_left</code></td><td>Time the gas that reached the detector left the reactor, rounded to the nearest second</td><td>seconds</td></tr><tr><td><code>t_injection</code></td><td>Injection time from equation 1</td><td>seconds</td></tr><tr><td><code>60</code></td><td>Seconds in one minute. Turns the transit time into seconds before rounding.</td><td>seconds / minute</td></tr><tr><td><code>30</code></td><td>A SpecView sample farther than this from <code>t_left</code> is not used</td><td>seconds</td></tr></tbody></table>
+<h2>6. Feed carbon and carbon out</h2>
+<p>Feed carbon is the carbon-bearing fraction of the feed typed on Inputs. Hydrogen and nitrogen in the feed are not part of it. Each of CO, CO2, and CH4 carries one carbon atom, so adding their mole percents counts carbon atoms.</p>
+<pre>y_feed = (CO_feed + CO2_feed + CH4_feed) / 100</pre>
+<p>Carbon out is the same sum on the product gas, left in mol%. A missing peak counts as 0. If none of the three product peaks could be read, carbon out stays blank.</p>
+<pre>y_carbon = CO_out + CO2_out + CH4_out</pre>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>y_feed</code></td><td>Mole fraction of carbon atoms in the feed</td><td>mol carbon / mol feed</td></tr><tr><td><code>CO_feed</code>, <code>CO2_feed</code>, <code>CH4_feed</code></td><td>Feed composition typed on Inputs</td><td>mol%</td></tr><tr><td><code>100</code></td><td>Converts mol% to a mole fraction</td><td>mol%</td></tr><tr><td><code>y_carbon</code></td><td>Carbon atoms in the product gas, still in mol%</td><td>mol%</td></tr><tr><td><code>CO_out</code>, <code>CO2_out</code>, <code>CH4_out</code></td><td>Product-gas mole percents from equation 2</td><td>mol%</td></tr></tbody></table>
+<h2>7. Carbon conversion</h2>
+<p>The inlet flow is the adjusted inlet mass flow from equation 4, converted from SCCM to SLPM so it matches the outlet meter. Outlet flow is the product-gas mass flow (nitrogen equivalent) at the injection. K is not applied again. No leak is subtracted.</p>
+<pre>F_in = F_in_SCCM / 1000
+X = 100 × (F_in × y_feed − F_out × y_carbon / 100) / (F_in × y_feed)</pre>
+<p>A blank adjusted inlet, a blank outlet mass flow, or a feed with no carbon leaves the conversion blank.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>X</code></td><td>Carbon conversion</td><td>%</td></tr><tr><td><code>100</code></td><td>The leading 100 turns the fraction into a percent. The 100 under <code>y_carbon</code> turns mol% into a mole fraction.</td><td>— for the leading 100; mol% for the divisor</td></tr><tr><td><code>F_in</code></td><td>Adjusted inlet mass flow at exit, in the same flow unit as the outlet meter</td><td>SLPM</td></tr><tr><td><code>F_in_SCCM</code></td><td>Adjusted inlet mass flow at exit, Inlet Brooks N2 after K</td><td>SCCM</td></tr><tr><td><code>1000</code></td><td>SCCM in one SLPM</td><td>SCCM / SLPM</td></tr><tr><td><code>y_feed</code></td><td>Feed carbon mole fraction from equation 6</td><td>mol carbon / mol feed</td></tr><tr><td><code>F_out</code></td><td>Product-gas mass flow at the injection, nitrogen equivalent, the median from equation 3</td><td>SLPM</td></tr><tr><td><code>y_carbon</code></td><td>Carbon out from equation 6</td><td>mol%</td></tr><tr><td><code>F_in × y_feed</code></td><td>Carbon atoms entering, in SLPM</td><td>SLPM of carbon</td></tr><tr><td><code>F_out × y_carbon / 100</code></td><td>Carbon atoms leaving, in SLPM</td><td>SLPM of carbon</td></tr></tbody></table>
+<h2>8. Carbon balance</h2>
+<p>The balance chart plots carbon in and carbon out in SCCM of carbon, so the two lines share one axis. Carbon in uses the adjusted inlet in SCCM. Carbon out converts the outlet meter from SLPM and the carbon-out mol% into that same SCCM.</p>
+<pre>C_in = F_in_SCCM × y_feed
+C_out = F_out × 10 × y_carbon
+gap = C_in − C_out</pre>
+<p><code>10</code> is <code>1000 / 100</code>: 1000 SCCM per SLPM, divided by 100 mol% per mole fraction. So <code>F_out × 10 × y_carbon</code> is the same quantity as <code>F_out_SCCM × (y_carbon / 100)</code>.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>C_in</code></td><td>Carbon atoms entering</td><td>SCCM of carbon</td></tr><tr><td><code>F_in_SCCM</code></td><td>Adjusted inlet mass flow. The balance prefers the at-exit value. If that cell is blank it uses the injection-time Inlet Brooks N2.</td><td>SCCM</td></tr><tr><td><code>y_feed</code></td><td>Feed carbon mole fraction from equation 6</td><td>mol carbon / mol feed</td></tr><tr><td><code>C_out</code></td><td>Carbon atoms leaving</td><td>SCCM of carbon</td></tr><tr><td><code>F_out</code></td><td>Product-gas mass flow</td><td>SLPM</td></tr><tr><td><code>10</code></td><td><code>1000 SCCM/SLPM ÷ 100 mol%</code>. Turns SLPM × mol% into SCCM of carbon.</td><td>SCCM / (SLPM · mol%)</td></tr><tr><td><code>y_carbon</code></td><td>Carbon out</td><td>mol%</td></tr><tr><td><code>gap</code></td><td>Carbon in minus carbon out, shown on the balance readout</td><td>SCCM of carbon</td></tr></tbody></table>
+<h2>9. Straight line on the carbon-conversion chart</h2>
+<p>Points are grouped by adjusted inlet mass flow, rounded to the nearest 100 SCCM. Each group with at least two points gets an ordinary least-squares line. Temperature is x. Carbon conversion is y.</p>
+<pre>m = (n × Σ(x y) − Σx × Σy) / (n × Σ(x²) − (Σx)²)
+b = (Σy − m × Σx) / n
+y = m x + b</pre>
+<p>The line is drawn from the lowest temperature in that group to the highest. A denominator within 1×10⁻⁹ of zero means the temperatures do not vary, and that group gets no line.</p>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>y</code></td><td>Carbon conversion on the fitted line</td><td>%</td></tr><tr><td><code>x</code></td><td>Reactor Temp at exit</td><td>°C</td></tr><tr><td><code>m</code></td><td>Slope of the fitted line</td><td>% / °C</td></tr><tr><td><code>b</code></td><td>Intercept of the fitted line, the conversion the line gives at 0 °C</td><td>%</td></tr><tr><td><code>n</code></td><td>Number of injections in that flow group</td><td>count</td></tr><tr><td><code>Σx</code></td><td>Sum of the exit temperatures in the group</td><td>°C</td></tr><tr><td><code>Σy</code></td><td>Sum of the carbon conversions in the group</td><td>%</td></tr><tr><td><code>Σ(x y)</code></td><td>Sum of temperature times conversion</td><td>°C · %</td></tr><tr><td><code>Σ(x²)</code></td><td>Sum of temperature squared</td><td>°C²</td></tr><tr><td><code>100</code></td><td>Flow groups are round(SCCM / 100) × 100</td><td>SCCM</td></tr><tr><td><code>2</code></td><td>A group needs at least this many points before a line is fit</td><td>count</td></tr><tr><td><code>1×10⁻⁹</code></td><td>Below this absolute denominator, the fit is skipped</td><td>°C²</td></tr></tbody></table>
 </section>
 <section id="info" hidden>
   <h2>Real-time files</h2>
@@ -942,7 +1085,7 @@
   </div>
 
   <h2>Injection table</h2>
-  <p class="cal-note">Download table writes this file and also sends it to the browser.</p>
+      <p class="cal-note">Download all results writes this file and also puts a dated copy in the zip.</p>
   <div class="path-row">
     <div>Injection table</div>
     <code id="path-injectionTable"></code>
@@ -952,87 +1095,23 @@
     </div>
   </div>
 
-  <h2>Calculation steps</h2>
-  <p class="dev-note">Developer: update this table when the steps from the raw files to the injection table change.</p>
-  <table class="pipeline">
-    <thead>
-      <tr><th>Step</th><th>What the program does</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>1</td>
-        <td>Read every *.LOG file in the SpecView folder. Channel names map to these log header names:
-          <ul class="var-map">
-            <li>Reactor = Loop1.Process Value</li>
-            <li>reactor pressure = Loop4.Process Value</li>
-            <li>inlet flow = AIs-.Module5 Inp2</li>
-          </ul>
-        </td>
-      </tr>
-      <tr>
-        <td>2</td>
-        <td>Read livelog.csv in the SpecView folder. Channel names map to these log header names:
-          <ul class="var-map">
-            <li>L1PV = Reactor</li>
-            <li>L4PV = reactor pressure</li>
-            <li>Flow1 = inlet flow</li>
-          </ul>
-        </td>
-      </tr>
-      <tr>
-        <td>3</td>
-        <td>Read every Cole-Parmer file matching flowlog-*.log. The line that starts with =~ and contains “log ” sets the clock, including the date. Column headers in order: pressure, temperature, volumetric flow, mass flow.</td>
-      </tr>
-      <tr>
-        <td>4</td>
-        <td>Read every datafile_*.rst in the TotalChrom folder, in file-number order. The injection time is the acquisition time (UTC) shifted 5 hours to show the time in EST. Peak area is the largest value between 100 and 1e9 found for Hydrogen, Carbon Monoxide, Carbon Dioxide, and Methane.</td>
-      </tr>
-      <tr>
-        <td>5</td>
-        <td>For each injection, collect Cole-Parmer seconds from 30 seconds before to 30 seconds after. With at least 10 samples, pressure, temperature, volumetric flow, and mass flow are the median. Otherwise those four cells stay blank.</td>
-      </tr>
-      <tr>
-        <td>6</td>
-        <td>For each injection, take the nearest SpecView sample. If it is more than 30 seconds away, temperature, pressure, and inlet flow stay blank. Inlet flow is also blank when it is negative or 9000 or higher.</td>
-      </tr>
-      <tr>
-        <td>7</td>
-        <td>The dead volume from the end of the reactor to the GC detector is 1 L. The gas passes the back pressure regulator and the Cole-Parmer meter on the way. Transit time (min) = 1 / product-gas volumetric flow (LPM). Gas left reactor is the injection time minus that transit time, rounded to the nearest second. Reactor temperature, pressure, and inlet flow at exit are the nearest SpecView sample to that time, with the same blank rules as step 6. A volumetric flow that is blank or 0 leaves these cells blank. The raw columns stay at the injection time.</td>
-      </tr>
-      <tr>
-        <td>8</td>
-        <td>Apply the curve from Calibration / inputs. Gas % = (peak area − intercept) / slope. These are the adjusted gas percents. They are not scaled to 100%. A gas with no slope is written as its peak area, and that column is labeled area instead of mol%. A missing peak stays blank and counts as 0 in the carbon sum.</td>
-      </tr>
-      <tr>
-        <td>9</td>
-        <td>Carbon out (mol%) is CO + CO2 + CH4. Feed carbon is the CO + CO2 + CH4 typed on Calibration / inputs, divided by 100. Inlet flow is the inlet at exit, in SLPM, and inlet K is 1. Outlet flow is the product-gas mass flow at the injection, in SLPM. Carbon conversion (%) = 100 × (inlet flow × feed carbon − outlet flow × carbon out / 100) / (inlet flow × feed carbon). No leak is subtracted. A blank inlet at exit, a blank mass flow, or a feed with no carbon leaves the conversion blank.</td>
-      </tr>
-      <tr>
-        <td>10</td>
-        <td>Write one CSV row per injection to the injection table file. Download table sends that same file. Analysis draws each conversion against reactor temperature at exit. Color is the inlet flow at exit. The table under that graph lists temperature, pressure, inlet flow, and carbon conversion for each of those injections.</td>
-      </tr>
-    </tbody>
-  </table>
-
   <h2>Report a ticket</h2>
-  <div class="ticket-actions">
-    <button type="button" id="open-ticket">Submit a ticket</button>
-  </div>
-</section>
-<div id="ticket-modal" class="modal" hidden>
-  <form id="ticket-form" class="modal-card">
-    <h2>Submit a ticket</h2>
+  <form id="ticket-form">
     <label class="field-label" for="ticket-email">Your email</label>
     <input id="ticket-email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Your email">
     <label class="field-label" for="ticket-message">issues, comments or ideas?</label>
     <textarea id="ticket-message" required aria-label="issues, comments or ideas?"></textarea>
+    <label class="field-label" for="ticket-files">Screenshots or files</label>
+    <input id="ticket-files" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,.pdf,.txt,.csv,.log" hidden>
+    <button type="button" id="ticket-add-file">Add a screenshot or file</button>
+    <p class="cal-note">Paste a screenshot into this form, or choose a file. Up to 4 files, 3 MB each.</p>
+    <ul id="ticket-file-list" class="ticket-files"></ul>
     <p id="ticket-status" class="cal-note"></p>
     <div class="ticket-actions">
       <button type="submit" id="ticket-send">Send</button>
-      <button type="button" id="ticket-cancel">Cancel</button>
     </div>
   </form>
-</div>
+</section>
 <p class="credit">Developed by Dr. Julia Hasty for the Institute of Gas Innovation and Technology at the Advanced Energy Research and Technology Center. 2026</p>
 <script>
 const PUBLIC_HOSTS = ["minipilot.jayhasty.com"];
@@ -1046,11 +1125,10 @@ if (PUBLIC) {
   document.querySelectorAll("img[src^='/']").forEach((img) => {
     img.src = ROOT + img.getAttribute("src");
   });
-  document.querySelectorAll("#cal input, #cal textarea").forEach((el) => {
-    if (el.id === "ding-toggle") return;
+  document.querySelectorAll("#cal input, #cal textarea, #inputs input, #inputs textarea").forEach((el) => {
     el.readOnly = true;
   });
-  document.querySelectorAll("#cal select").forEach((el) => { el.disabled = true; });
+  document.querySelectorAll("#cal select, #inputs select").forEach((el) => { el.disabled = true; });
 }
 const GROUPS = [
   ["temp", "Temperature", "°C"],
@@ -1079,8 +1157,9 @@ const HIDDEN_AT = [
   "2026-11-21T14:54:00", "2026-11-21T15:49:05", "2026-11-21T18:45:21"
 ];
 const hiddenInjections = new Set(HIDDEN_AT);
+const calGasPick = new Map();
 const BALANCE_BANDS = [
-  { t0: "2026-11-21T10:39:00", t1: "2026-11-21T11:20:00", kind: "bypass", label: "Bypass to pressure" },
+  { t0: "2026-11-21T10:39:00", t1: "2026-11-21T11:20:00", kind: "bypass", label: "Bypass" },
   { t0: "2026-11-21T12:32:40", t1: "2026-11-21T12:42:00", kind: "blow", label: "Blowdown 909→269 psi" },
   { t0: "2026-11-21T14:06:00", t1: "2026-11-21T14:21:00", kind: "bypass", label: "Bypass and relief" },
   { t0: "2026-11-21T14:52:00", t1: "2026-11-21T14:56:00", kind: "pair", label: "Outlet dip" },
@@ -1172,16 +1251,36 @@ function viewBounds() {
   if (win0 > win1) win0 = Math.max(0, win1 - 30);
   return [origin + win0 * 1000, origin + win1 * 1000];
 }
+function isBrooksInlet(s) {
+  return s.group === "inlet" && (s.name === "Inlet Brooks N2" || s.name === "Inlet Brooks H2" || s.name.startsWith("Inlet Brooks N2 /") || s.name.startsWith("Inlet Brooks H2 /"));
+}
+function brooksUnused(s) {
+  if (!isBrooksInlet(s)) return false;
+  let peak = 0;
+  const ys = s.y || [];
+  for (let i = 0; i < ys.length; i++) {
+    const v = ys[i];
+    if (v != null && v > peak) peak = v;
+  }
+  return peak < 5;
+}
 function seriesIn(group) {
-  return data.series.filter((s) => effectiveGroup(s) === group);
+  return data.series.filter((s) => effectiveGroup(s) === group && !brooksUnused(s) && !isReactorTrace(s));
+}
+function reactorSeries() {
+  return data.series.filter((s) => isReactorTrace(s) && !brooksUnused(s));
+}
+function chartSeries(group) {
+  return group === "reactor" ? reactorSeries() : seriesIn(group);
 }
 function inletSeries() {
-  return data.series.filter((s) => s.group === "inlet" || s.name === "inlet flow");
+  return data.series.filter((s) => (s.group === "inlet" || s.name === "Inlet Brooks N2" || s.name === "Inlet Brooks H2") && !brooksUnused(s));
 }
 function outletSeries() {
-  return data.series.filter((s) => s.group === "flow" || s.name === "Outlet mass flow" || s.name === "Outlet volumetric flow");
+  return data.series.filter((s) => s.group === "flow" || s.name === "Outlet ColePalmer Mass Flow");
 }
 function sectionSeries(section) {
+  if (section.dataset.group === "reactor") return reactorSeries();
   if (section.dataset.feed === "inlet") return inletSeries();
   if (section.dataset.feed === "outlet") return outletSeries();
   return seriesIn(section.dataset.group);
@@ -1209,94 +1308,31 @@ function axisLabel(v) {
   if (a >= 10) return v.toFixed(1);
   return v.toFixed(2);
 }
-const CARBON = [
-  ["co", "Carbon monoxide", "#93c5fd"],
-  ["co2", "Carbon dioxide", "#fdba74"],
-  ["ch4", "Methane", "#5eead4"]
-];
-function legendName(s) {
-  if (s.name === "Outlet mass flow") return "Outlet flow";
-  return s.name;
+function seriesParts(s) {
+  return String(s.name || "").split(" / ");
 }
-
-function drawCarbon(ctx, w, h, x0, x1, span, start) {
-  const pad = { l: 58, r: 16, t: 16, b: 28 };
-  const iw = w - pad.l - pad.r;
-  const ih = h - pad.t - pad.b;
-  const series = CARBON.filter((c) => !hidden.has(c[1]));
-  const pts = data.injections.filter((j) => {
-    const ms = start + j.t * 1000;
-    return ms >= x0 && ms <= x1;
-  });
-  let lo = Infinity, hi = -Infinity;
-  pts.forEach((j) => {
-    series.forEach(([key]) => {
-      const y = j[key];
-      if (y == null) return;
-      if (y < lo) lo = y;
-      if (y > hi) hi = y;
-    });
-  });
-  lo = 0;
-  if (!isFinite(hi) || hi <= 0) hi = 1;
-  hi *= 1.08;
-  const X = (ms) => pad.l + ((ms - x0) / span) * iw;
-  const Y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * ih;
-  ctx.strokeStyle = "#44403c";
-  ctx.lineWidth = 1;
-  ctx.fillStyle = "#a8a29e";
-  ctx.font = "11px Segoe UI";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  for (let g = 0; g <= 4; g++) {
-    const v = lo + (hi - lo) * (g / 4);
-    const y = Y(v);
-    ctx.beginPath();
-    ctx.moveTo(pad.l, y);
-    ctx.lineTo(w - pad.r, y);
-    ctx.stroke();
-    ctx.fillText(axisLabel(v), pad.l - 6, y);
-  }
-  const count = Math.max(1, series.length);
-  let minGap = iw;
-  for (let i = 1; i < pts.length; i++) {
-    const gap = Math.abs(X(start + pts[i].t * 1000) - X(start + pts[i - 1].t * 1000));
-    if (gap > 2 && gap < minGap) minGap = gap;
-  }
-  if (!isFinite(minGap) || pts.length < 2) minGap = 48;
-  const barW = Math.max(2, Math.min(18, (minGap * 0.72) / count));
-  const clusterW = barW * count;
-  const base = Y(0);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(pad.l, pad.t, iw, ih);
-  ctx.clip();
-  pts.forEach((j) => {
-    const cx = X(start + j.t * 1000);
-    series.forEach(([key, , color], si) => {
-      const y = j[key];
-      if (y == null) return;
-      const x = cx - clusterW / 2 + si * barW;
-      const top = Y(y);
-      ctx.fillStyle = color;
-      ctx.fillRect(x + 0.4, top, Math.max(1, barW - 0.8), Math.max(0, base - top));
-    });
-  });
-  ctx.restore();
-  ctx.fillStyle = "#a8a29e";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  for (let g = 0; g <= 6; g++) {
-    const ms = x0 + span * (g / 6);
-    ctx.fillText(fmtTime(ms), X(ms), pad.t + ih + 8);
-  }
-  if (hoverX != null && hoverX >= x0 && hoverX <= x1) {
-    ctx.strokeStyle = "#fafaf9";
-    ctx.beginPath();
-    ctx.moveTo(X(hoverX), pad.t);
-    ctx.lineTo(X(hoverX), pad.t + ih);
-    ctx.stroke();
-  }
+function isReactorTemp(s) {
+  return seriesParts(s).some((n) => n === "Reactor" || n === "Reactor setpoint");
+}
+function isReactorPress(s) {
+  return seriesParts(s).some((n) => n === "reactor pressure" || n === "Pressure setpoint");
+}
+function isReactorTrace(s) {
+  return isReactorTemp(s) || isReactorPress(s);
+}
+function chartPad(group) {
+  return group === "reactor"
+    ? { l: 72, r: 64, t: 20, b: 34 }
+    : { l: 72, r: 40, t: 16, b: 34 };
+}
+function legendName(s) {
+  const labels = {
+    "Reactor": "Reactor Temp",
+    "Reactor setpoint": "Temp Setpoint",
+    "reactor pressure": "Reactor Pressure",
+    "Pressure setpoint": "Pressure Setpoint"
+  };
+  return seriesParts(s).map((n) => labels[n] || n).join(" / ");
 }
 
 function draw() {
@@ -1317,10 +1353,6 @@ function draw() {
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (group === "carbon") {
-      drawCarbon(ctx, w, h, x0, x1, span, start);
-      return;
-    }
     if (group === "conversion") {
       drawConversion(ctx, w, h);
       return;
@@ -1339,31 +1371,39 @@ function draw() {
       }
     }
     const series = sectionSeries(section).filter((s) => !hidden.has(s.name));
-    const pad = { l: 58, r: 16, t: 16, b: 28 };
+    const dual = group === "reactor";
+    const pad = chartPad(group);
     const iw = w - pad.l - pad.r;
     const ih = h - pad.t - pad.b;
-    let lo = Infinity, hi = -Infinity;
-    series.forEach((s) => {
-      for (let i = 0; i < data.times.length; i++) {
-        const ms = start + data.times[i] * 1000;
-        if (ms < plot0 || ms > plot1) continue;
-        const y = shown(s, s.y[i]);
-        if (y == null) continue;
-        if (y < lo) lo = y;
-        if (y > hi) hi = y;
-      }
-    });
-    if (!isFinite(lo)) { lo = 0; hi = 1; }
-    if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
-    const ypad = (hi - lo) * 0.06;
-    lo -= ypad; hi += ypad;
+    const extent = (list) => {
+      let lo = Infinity, hi = -Infinity;
+      list.forEach((s) => {
+        for (let i = 0; i < data.times.length; i++) {
+          const ms = start + data.times[i] * 1000;
+          if (ms < plot0 || ms > plot1) continue;
+          const y = shown(s, s.y[i]);
+          if (y == null) continue;
+          if (y < lo) lo = y;
+          if (y > hi) hi = y;
+        }
+      });
+      if (!isFinite(lo)) { lo = 0; hi = 1; }
+      if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+      const ypad = (hi - lo) * 0.06;
+      return [lo - ypad, hi + ypad];
+    };
+    const leftSeries = dual ? series.filter((s) => !isReactorPress(s)) : series;
+    const rightSeries = dual ? series.filter(isReactorPress) : [];
+    const [lo, hi] = extent(leftSeries);
+    const [loR, hiR] = dual ? extent(rightSeries) : [lo, hi];
     const X = (ms) => pad.l + ((ms - plot0) / plotSpan) * iw;
     const Y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * ih;
+    const Yr = (v) => pad.t + (1 - (v - loR) / (hiR - loR)) * ih;
 
     ctx.strokeStyle = "#44403c";
     ctx.lineWidth = 1;
-    ctx.fillStyle = "#a8a29e";
-    ctx.font = "11px Segoe UI";
+    ctx.fillStyle = "#e7e5e4";
+    ctx.font = 'bold 14px "Segoe UI", sans-serif';
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (let g = 0; g <= 4; g++) {
@@ -1373,8 +1413,24 @@ function draw() {
       ctx.moveTo(pad.l, y);
       ctx.lineTo(w - pad.r, y);
       ctx.stroke();
-      const label = axisLabel(v);
-      ctx.fillText(label, pad.l - 6, y);
+      ctx.fillText(axisLabel(v), pad.l - 6, y);
+      if (dual) {
+        const vr = loR + (hiR - loR) * (g / 4);
+        ctx.textAlign = "left";
+        ctx.fillText(axisLabel(vr), w - pad.r + 8, y);
+        ctx.textAlign = "right";
+      }
+    }
+    if (dual) {
+      ctx.save();
+      ctx.font = '12px "Segoe UI", sans-serif';
+      ctx.fillStyle = "#a8a29e";
+      ctx.textBaseline = "bottom";
+      ctx.textAlign = "left";
+      ctx.fillText("°C", pad.l, pad.t - 2);
+      ctx.textAlign = "right";
+      ctx.fillText(pressUnit, w - pad.r, pad.t - 2);
+      ctx.restore();
     }
 
     if (!section.closest("#phone-feeds")) {
@@ -1393,6 +1449,7 @@ function draw() {
     }
     if (section.dataset.first) {
       ctx.fillStyle = "#fdba74";
+      ctx.font = '11px "Segoe UI", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       let lastLabel = -999;
@@ -1411,6 +1468,7 @@ function draw() {
     ctx.rect(pad.l, pad.t, iw, ih);
     ctx.clip();
     series.forEach((s) => {
+      const scaleY = dual && isReactorPress(s) ? Yr : Y;
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 1.4;
       ctx.setLineDash(s.dash ? [5, 4] : []);
@@ -1420,7 +1478,7 @@ function draw() {
         const y = shown(s, s.y[i]);
         const ms = start + data.times[i] * 1000;
         if (y == null || ms < plot0 - plotSpan || ms > plot1 + plotSpan) { pen = false; continue; }
-        const px = X(ms), py = Y(y);
+        const px = X(ms), py = scaleY(y);
         if (!pen) { ctx.moveTo(px, py); pen = true; }
         else ctx.lineTo(px, py);
       }
@@ -1436,13 +1494,14 @@ function draw() {
       if (tip >= 0) {
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(X(start + data.times[tip] * 1000), Y(shown(s, s.y[tip])), 3.5, 0, Math.PI * 2);
+        ctx.arc(X(start + data.times[tip] * 1000), scaleY(shown(s, s.y[tip])), 3.5, 0, Math.PI * 2);
         ctx.fill();
       }
     });
     ctx.restore();
 
-    ctx.fillStyle = "#a8a29e";
+    ctx.fillStyle = "#e7e5e4";
+    ctx.font = 'bold 14px "Segoe UI", sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const ticks = 6;
@@ -1452,7 +1511,7 @@ function draw() {
     }
 
     if (hoverX != null && hoverX >= plot0 && hoverX <= plot1) {
-      ctx.strokeStyle = "#fafaf9";
+      ctx.strokeStyle = "#e7e5e4";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(X(hoverX), pad.t);
@@ -1460,11 +1519,6 @@ function draw() {
       ctx.stroke();
     }
   });
-  const phoneLegend = document.getElementById("phone-conversion-legend");
-  const srcLegend = document.getElementById("conversion-legend");
-  if (phoneLegend && srcLegend && document.body.classList.contains("public-mobile")) {
-    phoneLegend.innerHTML = srcLegend.innerHTML;
-  }
 }
 
 function nearestIndex(ms) {
@@ -1480,32 +1534,42 @@ function nearestIndex(ms) {
   return lo;
 }
 
+function trendReadoutSeries() {
+  const seen = new Set();
+  const out = [];
+  const add = (list) => list.forEach((s) => {
+    if (seen.has(s.name) || hidden.has(s.name)) return;
+    seen.add(s.name);
+    out.push(s);
+  });
+  add(reactorSeries());
+  GROUPS.forEach(([g]) => add(seriesIn(g)));
+  return out;
+}
 function readout(ms) {
   const el = document.getElementById("foot");
-  if (ms == null) { el.textContent = "Drag the two handles to choose the start and end. Leave the end handle at the right edge and new samples keep plotting there."; return; }
-  const i = nearestIndex(ms);
-  const parts = [fmtTime(parseLocal(data.start).getTime() + data.times[i] * 1000)];
-  if (hoverGroup === "carbon") {
-    const inj = data.injections.find((j) => Math.abs(j.t - data.times[i]) < 30);
-    if (inj) {
-      parts.push("injection " + inj.n);
-      CARBON.forEach(([key, name]) => {
-        if (hidden.has(name) || inj[key] == null) return;
-        parts.push(name + " " + Math.round(inj[key]).toLocaleString());
-      });
-    }
-  } else {
-    data.series.forEach((s) => {
-      if (effectiveGroup(s) !== hoverGroup || hidden.has(s.name) || shown(s, s.y[i]) == null) return;
-      const y = shown(s, s.y[i]);
-      const unit = effectiveGroup(s) === "gas" ? " " + flowUnit.toUpperCase()
-        : effectiveGroup(s) === "pressure" ? " " + pressUnit
-        : (s.unit ? " " + s.unit : "");
-      const text = (Math.abs(y) >= 100 ? y.toFixed(0) : y.toFixed(2));
-      parts.push(legendName(s) + " " + text + unit);
-    });
+  el.replaceChildren();
+  if (ms == null) {
+    el.textContent = "Drag the two handles to choose the start and end.";
+    return;
   }
-  el.textContent = parts.join("   ");
+  const i = nearestIndex(ms);
+  el.append(fmtTime(parseLocal(data.start).getTime() + data.times[i] * 1000));
+  trendReadoutSeries().forEach((s) => {
+    if (brooksUnused(s) || shown(s, s.y[i]) == null) return;
+    const y = shown(s, s.y[i]);
+    const unit = isReactorPress(s) || effectiveGroup(s) === "pressure" ? " " + pressUnit
+      : effectiveGroup(s) === "gas" ? " " + flowUnit.toUpperCase()
+      : (s.unit ? " " + s.unit : "");
+    const text = (Math.abs(y) >= 100 ? y.toFixed(0) : y.toFixed(2));
+    const dot = document.createElement("span");
+    dot.className = "readout-dot";
+    dot.setAttribute("aria-hidden", "true");
+    dot.textContent = "·";
+    const name = document.createElement("strong");
+    name.textContent = legendName(s) + ":";
+    el.append(dot, name, " " + text + unit);
+  });
 }
 
 const VIEW_KEY = "minipilotView";
@@ -1564,10 +1628,11 @@ function renderPhoneFeeds() {
   if (!host) return;
   host.replaceChildren();
   const feeds = [
+    ["reactor", "Reactor temperature and pressure", reactorSeries()],
     ["temp", "Temperature", seriesIn("temp")],
     ["pressure", "Pressure", seriesIn("pressure")],
     ["inlet", "Inlet flow", inletSeries()],
-    ["outlet", "Outlet flow", outletSeries()]
+    ["outlet", "Outlet ColePalmer Mass Flow", outletSeries()]
   ];
   feeds.forEach(([feed, title, series]) => {
     if (!series.length) return;
@@ -1589,6 +1654,13 @@ function renderPhoneFeeds() {
       legend.appendChild(item);
     });
     section.appendChild(legend);
+    if (feed === "inlet") {
+      const note = document.createElement("p");
+      note.className = "cal-note phone-note";
+      note.dataset.brooksNote = "1";
+      note.textContent = brooksKNote();
+      section.appendChild(note);
+    }
     section.appendChild(document.createElement("canvas"));
     host.appendChild(section);
   });
@@ -1601,7 +1673,11 @@ function render() {
     return;
   }
   const host = document.getElementById("charts");
-  const present = GROUPS.filter(([g]) => seriesIn(g).length);
+  const present = [];
+  if (reactorSeries().length) present.push(["reactor", "Reactor temperature and pressure", ""]);
+  GROUPS.forEach(([g, title, unit]) => {
+    if (chartSeries(g).length) present.push([g, title, unit]);
+  });
   host.innerHTML = "";
   present.forEach(([g, title, unit], idx) => {
     const section = document.createElement("section");
@@ -1611,9 +1687,9 @@ function render() {
     const head = document.createElement("div");
     head.className = "chart-head";
     const h2 = document.createElement("h2");
-    h2.textContent = (g === "gas" || g === "pressure") ? title : (unit ? title + " (" + unit + ")" : title);
+    h2.textContent = (g === "gas" || g === "pressure" || g === "reactor") ? title : (unit ? title + " (" + unit + ")" : title);
     head.appendChild(h2);
-    if (g === "gas" || g === "pressure") {
+    if (g === "gas" || g === "pressure" || g === "reactor") {
       const tog = document.createElement("div");
       tog.className = "unit-toggle";
       const choices = g === "gas" ? ["slpm", "sccm"] : ["psi", "bar"];
@@ -1626,8 +1702,14 @@ function render() {
         b.onclick = () => {
           if (g === "gas") flowUnit = u;
           else pressUnit = u;
-          tog.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.textContent === u.toUpperCase()));
+          document.querySelectorAll("#charts > section").forEach((sec) => {
+            const sg = sec.dataset.group;
+            const match = g === "gas" ? sg === "gas" : (sg === "pressure" || sg === "reactor");
+            if (!match) return;
+            sec.querySelectorAll(".unit-toggle button").forEach((x) => x.classList.toggle("on", x.textContent === u.toUpperCase()));
+          });
           draw();
+          if (hoverX != null) readout(hoverX);
         };
         tog.appendChild(b);
       });
@@ -1636,7 +1718,7 @@ function render() {
     section.appendChild(head);
     const legend = document.createElement("div");
     legend.className = "legend";
-    seriesIn(g).forEach((s) => {
+    chartSeries(g).forEach((s) => {
       const b = document.createElement("button");
       b.type = "button";
       if (hidden.has(s.name)) b.classList.add("off");
@@ -1653,12 +1735,19 @@ function render() {
       legend.appendChild(b);
     });
     section.appendChild(legend);
+    if (g === "gas") {
+      const note = document.createElement("p");
+      note.className = "cal-note";
+      note.dataset.brooksNote = "1";
+      note.textContent = brooksKNote();
+      section.appendChild(note);
+    }
     const canvas = document.createElement("canvas");
     canvas.addEventListener("mousemove", (ev) => {
       const rect = canvas.getBoundingClientRect();
       const [x0, x1] = viewBounds();
-      const padL = 58, padR = 16;
-      const frac = (ev.clientX - rect.left - padL) / (rect.width - padL - padR);
+      const pad = chartPad(section.dataset.group);
+      const frac = (ev.clientX - rect.left - pad.l) / (rect.width - pad.l - pad.r);
       hoverX = x0 + Math.min(1, Math.max(0, frac)) * (x1 - x0);
       hoverGroup = section.dataset.group;
       readout(hoverX);
@@ -1668,49 +1757,6 @@ function render() {
     section.appendChild(canvas);
     host.appendChild(section);
   });
-  if (data.injections.some((j) => j.co != null || j.co2 != null || j.ch4 != null)) {
-    const section = document.createElement("section");
-    section.dataset.group = "carbon";
-    const head = document.createElement("div");
-    head.className = "chart-head";
-    const h2 = document.createElement("h2");
-    h2.textContent = "Carbon peak area";
-    head.appendChild(h2);
-    section.appendChild(head);
-    const legend = document.createElement("div");
-    legend.className = "legend";
-    CARBON.forEach(([key, name, color]) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      if (hidden.has(name)) b.classList.add("off");
-      const sw = document.createElement("span");
-      sw.className = "swatch";
-      sw.style.borderTopColor = color;
-      b.appendChild(sw);
-      b.appendChild(document.createTextNode(name));
-      b.onclick = () => {
-        if (hidden.has(name)) hidden.delete(name);
-        else hidden.add(name);
-        render();
-      };
-      legend.appendChild(b);
-    });
-    section.appendChild(legend);
-    const canvas = document.createElement("canvas");
-    canvas.addEventListener("mousemove", (ev) => {
-      const rect = canvas.getBoundingClientRect();
-      const [x0, x1] = viewBounds();
-      const padL = 58, padR = 16;
-      const frac = (ev.clientX - rect.left - padL) / (rect.width - padL - padR);
-      hoverX = x0 + Math.min(1, Math.max(0, frac)) * (x1 - x0);
-      hoverGroup = "carbon";
-      readout(hoverX);
-      draw();
-    });
-    canvas.addEventListener("mouseleave", () => { hoverX = null; hoverGroup = null; readout(null); draw(); });
-    section.appendChild(canvas);
-    host.appendChild(section);
-  }
   draw();
 }
 
@@ -1769,7 +1815,7 @@ function paintConversion() {
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  drawConversion(ctx, w, h, false);
+  drawConversion(ctx, w, h);
 }
 
 function armGlow() {
@@ -1861,10 +1907,15 @@ function celebrateFresh(fresh) {
 
 document.addEventListener("pointerdown", unlockAudio);
 const dingToggle = document.getElementById("ding-toggle");
+function paintDing() {
+  if (!dingToggle) return;
+  dingToggle.setAttribute("aria-pressed", dingOn() ? "true" : "false");
+}
 if (dingToggle) {
-  dingToggle.value = dingOn() ? "1" : "0";
-  dingToggle.addEventListener("input", () => {
-    try { localStorage.setItem("minipilot-ding", dingToggle.value === "1" ? "1" : "0"); } catch (err) { /* private mode */ }
+  paintDing();
+  dingToggle.addEventListener("click", () => {
+    try { localStorage.setItem("minipilot-ding", dingOn() ? "0" : "1"); } catch (err) { /* private mode */ }
+    paintDing();
   });
 }
 
@@ -1914,24 +1965,142 @@ function fitEquation(fit) {
   return "y = " + slopeText + "x " + sign + " " + Math.abs(intercept).toFixed(1);
 }
 
-function conversionLegend(bands) {
-  const el = document.getElementById("conversion-legend");
-  if (!el) return;
-  el.replaceChildren();
+function conversionKeyRows(bands) {
+  const rows = [];
   bands.forEach((band) => {
     const fit = linFit(band.pts);
     if (!fit) return;
-    const span = document.createElement("span");
-    const sw = document.createElement("i");
-    sw.className = "swatch";
-    sw.style.borderTopColor = band.color;
-    span.appendChild(sw);
-    span.appendChild(document.createTextNode("[" + band.name + " SCCM] " + fitEquation(fit)));
-    el.appendChild(span);
+    rows.push({ color: band.color, text: "[" + band.name + " SCCM] " + fitEquation(fit) });
   });
+  return rows;
 }
 
-function drawConversion(ctx, w, h, updateLegend) {
+function circleHitsRect(cx, cy, r, x, y, w, h) {
+  const nx = Math.max(x, Math.min(cx, x + w));
+  const ny = Math.max(y, Math.min(cy, y + h));
+  const dx = cx - nx;
+  const dy = cy - ny;
+  return dx * dx + dy * dy < r * r;
+}
+
+function segmentHitsRect(x0, y0, x1, y1, rx, ry, rw, rh) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = x0 + (x1 - x0) * t;
+    const y = y0 + (y1 - y0) * t;
+    if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) return true;
+  }
+  return false;
+}
+
+function paintKeyBox(ctx, rows, dots, lines, pad, iw, ih, place) {
+  if (!rows.length) return;
+  const inner = { x: pad.l + 12, y: pad.t + 12, w: iw - 24, h: ih - 24 };
+  if (inner.w < 48 || inner.h < 28) return;
+  let box = null;
+  for (let font = 12; font >= 10; font--) {
+    ctx.font = font + 'px "Segoe UI", sans-serif';
+    const lineH = font + 7;
+    const padX = 8, padY = 7, sw = 14, gap = 7;
+    let textW = 0;
+    rows.forEach((row) => { textW = Math.max(textW, ctx.measureText(row.text).width); });
+    const w = Math.ceil(padX * 2 + sw + gap + textW);
+    const h = padY * 2 + rows.length * lineH;
+    if (w <= inner.w && h <= inner.h) {
+      box = { w, h, lineH, padX, padY, sw, gap, font };
+      break;
+    }
+  }
+  if (!box) return;
+  function scoreAt(x, y) {
+    let pointsHit = 0;
+    let linesHit = 0;
+    dots.forEach((d) => {
+      if (circleHitsRect(d.x, d.y, d.r || 9, x, y, box.w, box.h)) pointsHit++;
+    });
+    lines.forEach((seg) => {
+      if (segmentHitsRect(seg[0], seg[1], seg[2], seg[3], x, y, box.w, box.h)) linesHit++;
+    });
+    return { x, y, pointsHit, linesHit };
+  }
+  let best = null;
+  const step = 8;
+  if (place === "left") {
+    const leftX = inner.x;
+    let bestLeft = null;
+    for (let y = inner.y; y + box.h <= inner.y + inner.h + 0.5; y += step) {
+      const s = scoreAt(leftX, y);
+      const better = !bestLeft
+        || s.linesHit < bestLeft.linesHit
+        || (s.linesHit === bestLeft.linesHit && s.pointsHit < bestLeft.pointsHit)
+        || (s.linesHit === bestLeft.linesHit && s.pointsHit === bestLeft.pointsHit && y < bestLeft.y);
+      if (better) bestLeft = s;
+    }
+    const right = scoreAt(inner.x + inner.w - box.w, inner.y);
+    best = right.linesHit < bestLeft.linesHit ? right : bestLeft;
+  } else {
+    for (let y = inner.y; y + box.h <= inner.y + inner.h + 0.5; y += step) {
+      for (let x = inner.x; x + box.w <= inner.x + inner.w + 0.5; x += step) {
+        const s = scoreAt(x, y);
+        const better = !best
+          || s.pointsHit < best.pointsHit
+          || (s.pointsHit === best.pointsHit && s.linesHit < best.linesHit)
+          || (s.pointsHit === best.pointsHit && s.linesHit === best.linesHit && (y < best.y || (y === best.y && x > best.x)));
+        if (better) best = s;
+      }
+    }
+  }
+  if (!best) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(28, 25, 23, 0.94)";
+  ctx.strokeStyle = "#44403c";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.rect(best.x + 0.5, best.y + 0.5, box.w, box.h);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = box.font + 'px "Segoe UI", sans-serif';
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  rows.forEach((row, i) => {
+    const cy = best.y + box.padY + i * box.lineH + box.lineH / 2;
+    const lx = best.x + box.padX;
+    if (row.fill) {
+      ctx.fillStyle = row.fill;
+      ctx.fillRect(lx, cy - 5, box.sw, 10);
+    } else {
+      ctx.strokeStyle = row.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lx, cy);
+      ctx.lineTo(lx + box.sw, cy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fafaf9";
+    ctx.fillText(row.text, lx + box.sw + box.gap, cy);
+  });
+  ctx.restore();
+}
+
+function paintConversionKeys(ctx, bands, pts, pad, iw, ih, X, Y) {
+  const rows = conversionKeyRows(bands);
+  const lines = [];
+  bands.forEach((band) => {
+    const fit = linFit(band.pts);
+    if (!fit) return;
+    let t0 = Infinity, t1 = -Infinity;
+    band.pts.forEach((p) => {
+      if (p.temp < t0) t0 = p.temp;
+      if (p.temp > t1) t1 = p.temp;
+    });
+    lines.push([X(t0), Y(fit.intercept + fit.slope * t0), X(t1), Y(fit.intercept + fit.slope * t1)]);
+  });
+  const dots = pts.map((p) => ({ x: X(p.temp), y: Y(p.x) }));
+  paintKeyBox(ctx, rows, dots, lines, pad, iw, ih);
+}
+
+function drawConversion(ctx, w, h) {
   const pad = { l: 72, r: 78, t: 28, b: 36 };
   const kept = visiblePoints();
   const excluded = showExcluded()
@@ -1939,7 +2108,7 @@ function drawConversion(ctx, w, h, updateLegend) {
     : [];
   const pts = kept.concat(excluded);
   ctx.fillStyle = "#a8a29e";
-  ctx.font = "11px Segoe UI";
+  ctx.font = '11px "Segoe UI", sans-serif';
   if (!pts.length) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1986,18 +2155,17 @@ function drawConversion(ctx, w, h, updateLegend) {
     ctx.fillStyle = "#a8a29e";
     ctx.fillText(t.toFixed(0), X(t), pad.t + ih + 6);
   }
-  ctx.fillText("Temperature at exit (°C)", pad.l + iw / 2, h - 14);
+  ctx.fillText("Temperature (°C)", pad.l + iw / 2, h - 14);
   ctx.save();
   ctx.translate(14, pad.t + ih / 2);
   ctx.rotate(-Math.PI / 2);
   ctx.fillStyle = "#a8a29e";
-  ctx.font = "11px Segoe UI";
+  ctx.font = '11px "Segoe UI", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("Carbon conversion (%)", 0, 0);
   ctx.restore();
   const bands = flowBands(kept);
-  if (updateLegend !== false) conversionLegend(bands);
   ctx.save();
   ctx.beginPath();
   ctx.rect(pad.l, pad.t, iw, ih);
@@ -2075,7 +2243,7 @@ function drawConversion(ctx, w, h, updateLegend) {
   });
   if (nearest) {
     ctx.beginPath();
-    ctx.strokeStyle = "#fafaf9";
+    ctx.strokeStyle = "#e7e5e4";
     ctx.lineWidth = 2;
     ctx.arc(X(nearest.temp), Y(nearest.x), 7, 0, Math.PI * 2);
     ctx.stroke();
@@ -2084,12 +2252,13 @@ function drawConversion(ctx, w, h, updateLegend) {
       nearest.file.replace(/\.rst$/i, ""),
       nearest.temp.toFixed(1) + " °C",
       "X " + nearest.x.toFixed(1) + "%",
-      nearest.feed.toFixed(0) + " SCCM",
+      "adjusted inlet mass flow " + nearest.feed.toFixed(0) + " SCCM",
       gas.join("  ")
     ].join("   ");
   } else if (convHover) {
     readout(null);
   }
+  paintConversionKeys(ctx, bands, pts, pad, iw, ih, X, Y);
 }
 
 function colorize() {
@@ -2111,24 +2280,20 @@ function linkFresh() {
 function statusLine() {
   const dot = document.querySelector("#sub .live-dot");
   const label = document.getElementById("sub-text");
+  const startLine = document.getElementById("sub-start");
   if (!data) {
     dot.hidden = true;
     label.textContent = PUBLIC ? "Waiting for the lab computer to connect." : "Loading today’s run…";
+    startLine.hidden = true;
+    startLine.textContent = "";
     return;
   }
   const fresh = linkFresh();
   dot.hidden = !fresh;
   const start = parseLocal(data.start);
-  const updated = parseLocal(data.updated);
-  const following = rangeKey === "live" || rangeKey === "60" || rangeKey === "run";
-  let text = (following ? "Plotting new samples through " : "Plotted through ") +
-    fmtTime(updated.getTime(), true) + " (EST)" +
-    " · " + data.samples.toLocaleString() + " samples since " +
-    fmtTime(start.getTime()) +
-    " · " + data.injections.length + " GC injections";
-  if (PUBLIC && !fresh) text = "Lab offline. " + text;
-  else if (PUBLIC) text = "Live from the lab. " + text;
-  label.textContent = text;
+  label.textContent = "Plotting live samples from the lab.";
+  startLine.hidden = false;
+  startLine.textContent = "Start time: " + fmtTime(start.getTime());
 }
 
 async function refreshPoints() {
@@ -2141,6 +2306,7 @@ async function refreshPoints() {
     if (res.ok) {
       const points = await res.json();
       convPoints = points;
+      resultsCalculated = true;
       const fresh = noteFreshPoints(points);
       if (fresh.length) celebrateFresh(fresh);
     }
@@ -2170,7 +2336,7 @@ function drawBalance(ctx, w, h) {
   const onRun = pts.some((p) => String(p.when).indexOf("2026-11-21") === 0);
   const bands = onRun ? BALANCE_BANDS : [];
   ctx.fillStyle = "#a8a29e";
-  ctx.font = "11px Segoe UI";
+  ctx.font = '11px "Segoe UI", sans-serif';
   if (!pts.length) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -2209,7 +2375,7 @@ function drawBalance(ctx, w, h) {
       ctx.rect(x0, pad.t, x1 - x0, ih);
       ctx.clip();
       ctx.fillStyle = "#e7e5e4";
-      ctx.font = "10px Segoe UI";
+      ctx.font = '10px "Segoe UI", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.fillText(b.label, (x0 + x1) / 2, pad.t + 4);
@@ -2220,7 +2386,7 @@ function drawBalance(ctx, w, h) {
   ctx.lineWidth = 1;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.font = "11px Segoe UI";
+  ctx.font = '11px "Segoe UI", sans-serif';
   for (let g = 0; g <= 4; g++) {
     const v = yHi * (g / 4);
     const y = Y(v);
@@ -2242,7 +2408,7 @@ function drawBalance(ctx, w, h) {
   ctx.translate(14, pad.t + ih / 2);
   ctx.rotate(-Math.PI / 2);
   ctx.fillStyle = "#a8a29e";
-  ctx.font = "11px Segoe UI";
+  ctx.font = '11px "Segoe UI", sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("Carbon (sccm)", 0, 0);
@@ -2292,14 +2458,36 @@ function drawBalance(ctx, w, h) {
     const gap = nearest.cin != null && nearest.cout != null ? nearest.cin - nearest.cout : null;
     readout.textContent = [
       nearest.file.replace(/\.rst$/i, ""),
-      "in " + (nearest.cin == null ? "—" : nearest.cin.toFixed(1)),
+      "adjusted inlet mass flow " + (nearest.feed == null ? "—" : Number(nearest.feed).toFixed(0)) + " SCCM",
+      "carbon in " + (nearest.cin == null ? "—" : nearest.cin.toFixed(1)),
       "out " + (nearest.cout == null ? "—" : nearest.cout.toFixed(1)),
       "gap " + (gap == null ? "—" : gap.toFixed(1)) + " sccm",
       hiddenInjections.has(pointKey(nearest)) ? "hidden" : "kept"
     ].join("   ");
-  } else if (balanceHover && readout) {
-    readout.textContent = "Move across the graph to read an injection.";
+    readout.hidden = false;
+  } else if (readout) {
+    readout.textContent = "";
+    readout.hidden = true;
   }
+  const dots = [];
+  const lines = [];
+  ["cin", "cout"].forEach((key) => {
+    let prev = null;
+    kept.forEach((p) => {
+      if (p[key] == null) { prev = null; return; }
+      const dot = { x: X(parseLocal(p.when).getTime()), y: Y(p[key]) };
+      dots.push(dot);
+      if (prev) lines.push([prev.x, prev.y, dot.x, dot.y]);
+      prev = dot;
+    });
+  });
+  paintKeyBox(ctx, [
+    { color: "#fdba74", text: "Carbon in" },
+    { color: "#7dd3fc", text: "Carbon out" },
+    { fill: "rgba(253, 186, 116, 0.45)", text: "Bypass" },
+    { fill: "rgba(251, 113, 133, 0.5)", text: "Blowdown" },
+    { fill: "rgba(125, 211, 252, 0.4)", text: "Inlet and outlet" }
+  ], dots, lines, pad, iw, ih, "left");
 }
 
 function shortWhen(when) {
@@ -2365,8 +2553,8 @@ function setAnalysisHead(consolidated) {
   table.classList.toggle("is-consolidated", consolidated);
   head.replaceChildren();
   const labels = consolidated
-    ? ["Pressure (psi)", "Temperature (°C)", "Flow rate (SCCM)", "Carbon conversion (%)"]
-    : ["Hide", "Injection", "Temperature (°C)", "Pressure (psi)", "SCCM", "Carbon conversion (%)"];
+    ? ["Reactor Pressure (psi)", "Reactor Temp (°C)", "Inlet Brooks N2 (SCCM)", "Carbon conversion (%)"]
+    : ["Hide", "Injection", "Reactor Temp (°C)", "Reactor Pressure (psi)", "Inlet Brooks N2 (SCCM)", "Carbon conversion (%)"];
   labels.forEach((text, i) => {
     const th = document.createElement("th");
     if (consolidated && (i === 0 || i === 1)) th.className = "range";
@@ -2410,12 +2598,13 @@ function fillConsolidated(body, rows) {
     const bin = consolidateKey(p);
     let g = groups.get(bin.key);
     if (!g) {
-      g = { key: bin.key, t0: bin.t0, p0: bin.p0, sccm: bin.sccm, sum: 0, n: 0, xs: [] };
+      g = { key: bin.key, t0: bin.t0, p0: bin.p0, sccm: bin.sccm, sum: 0, n: 0, xs: [], feeds: [] };
       groups.set(bin.key, g);
     }
     g.sum += Number(p.x);
     g.n += 1;
     g.xs.push(Number(p.x));
+    g.feeds.push(Number(p.feed));
   });
   const plusMinus = (g) => {
     const mean = g.sum / g.n;
@@ -2431,8 +2620,9 @@ function fillConsolidated(body, rows) {
   const means = items.map((g) => g.sum / g.n);
   const convLo = Math.min(...means);
   const convHi = Math.max(...means);
-  const flowLo = Math.min(...items.map((g) => g.sccm));
-  const flowHi = Math.max(...items.map((g) => g.sccm));
+  const n2Mean = (g) => g.feeds.reduce((acc, v) => acc + v, 0) / g.feeds.length;
+  const flowLo = Math.min(...items.map(n2Mean));
+  const flowHi = Math.max(...items.map(n2Mean));
   const tempLo = Math.min(...items.map((g) => g.t0));
   const tempHi = Math.max(...items.map((g) => g.t0));
   const unit = (v, lo, hi) => hi === lo ? 0.5 : (v - lo) / (hi - lo);
@@ -2440,13 +2630,13 @@ function fillConsolidated(body, rows) {
   const convBg = (t) => mix([186, 230, 253], [8, 47, 73], t);
   const inkOn = (rgb) => {
     const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(rgb);
-    if (!m) return "#fafaf9";
+    if (!m) return "#e7e5e4";
     const lin = (c) => {
       const x = Number(c) / 255;
       return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
     };
     const L = 0.2126 * lin(m[1]) + 0.7152 * lin(m[2]) + 0.0722 * lin(m[3]);
-    return L > 0.42 ? "#1c1917" : "#fafaf9";
+    return L > 0.42 ? "#1c1917" : "#e7e5e4";
   };
   const tempBg = (t) => {
     const cool = [125, 211, 252];
@@ -2454,7 +2644,7 @@ function fillConsolidated(body, rows) {
     const rgb = cool.map((v, i) => Math.round(v + (warm[i] - v) * t));
     return "rgba(" + rgb.join(",") + ",0.5)";
   };
-  const cells = items.map((g) => [g.p0 + "–" + (g.p0 + 100), g.t0 + "–" + (g.t0 + 10), String(g.sccm), plusMinus(g)]);
+  const cells = items.map((g) => [g.p0 + "–" + (g.p0 + 100), g.t0 + "–" + (g.t0 + 10), String(Math.round(n2Mean(g))), plusMinus(g)]);
   const span = cells.map((row) => row.map(() => 1));
   for (let col = 0; col < 4; col++) {
     let i = 0;
@@ -2476,7 +2666,7 @@ function fillConsolidated(body, rows) {
       if (col === 1) td.style.background = tempBg(unit(items[i].t0, tempLo, tempHi));
       if (col === 2) {
         td.classList.add("flow");
-        const flowBg = flowColor(unit(items[i].sccm, flowLo, flowHi));
+        const flowBg = flowColor(unit(n2Mean(items[i]), flowLo, flowHi));
         td.style.background = flowBg;
         td.style.color = inkOn(flowBg);
       }
@@ -2492,6 +2682,221 @@ function fillConsolidated(body, rows) {
       tr.appendChild(td);
     });
     body.appendChild(tr);
+  });
+}
+
+function fileNumber(file) {
+  const match = String(file || "").match(/(\d+)(?=\.rst\b)/i) || String(file || "").match(/(\d+)\s*$/);
+  return match ? match[1] : "";
+}
+function areaCount(v) {
+  if (v == null || v === "" || !Number.isFinite(Number(v))) return "";
+  return Number(v).toFixed(0);
+}
+
+function calPickOk(value) {
+  return value === "A" || value === "B" || value === "C" || value === "remove";
+}
+function calShowHidden() {
+  const el = document.getElementById("cal-show-hidden");
+  return !!el && el.value === "1";
+}
+function fillCalibration() {
+  const body = document.querySelector("#cal-table tbody");
+  if (!body) return;
+  const reveal = calShowHidden();
+  const rows = (convPoints || []).slice().sort((a, b) => String(a.when || "").localeCompare(String(b.when || "")));
+  body.replaceChildren();
+  rows.forEach((p) => {
+    if (!p.when && !p.file) return;
+    const key = pointKey(p);
+    const removed = calGasPick.get(key) === "remove";
+    if (removed && !reveal) return;
+    const tr = document.createElement("tr");
+    if (removed) tr.className = "is-hidden";
+    const tdPick = document.createElement("td");
+    tdPick.className = "use";
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", "Cal gas for " + shortWhen(p.when || ""));
+    [["", "—"], ["A", calGasName("A")], ["B", calGasName("B")], ["C", calGasName("C")], ["remove", "Remove"]].forEach(([value, text]) => {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = text;
+      sel.appendChild(opt);
+    });
+    sel.value = calGasPick.get(key) || "";
+    if (PUBLIC) sel.disabled = true;
+    sel.addEventListener("change", () => {
+      if (calPickOk(sel.value)) calGasPick.set(key, sel.value);
+      else calGasPick.delete(key);
+      calCommitUndo();
+      localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+      markCalUnsaved();
+      fillCalibration();
+    });
+    tdPick.appendChild(sel);
+    tr.appendChild(tdPick);
+    [fileNumber(p.file), shortWhen(p.when || ""), areaCount(p.h2Area), areaCount(p.coArea), areaCount(p.co2Area), areaCount(p.ch4Area)].forEach((text, i) => {
+      const td = document.createElement("td");
+      if (i === 0) td.className = "file";
+      if (i === 1) td.className = "when";
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+  drawCalCurve();
+}
+
+function drawCalCurve() {
+  const canvas = document.getElementById("cal-curve");
+  const section = document.getElementById("cal");
+  if (!canvas) return;
+  if (canvas.clientWidth < 2) {
+    if (section && !section.hidden) requestAnimationFrame(drawCalCurve);
+    return;
+  }
+  const specs = [
+    { key: "co", label: "CO", color: "#6EC8FF", area: "coArea" },
+    { key: "co2", label: "CO\u2082", color: "#F5D76E", area: "co2Area" },
+    { key: "ch4", label: "CH\u2084", color: "#C45CFF", area: "ch4Area" }
+  ];
+  const series = specs.map((spec) => {
+    const m = numOrNull("cal-" + spec.key + "-m");
+    const b = numOrNull("cal-" + spec.key + "-b");
+    const points = [];
+    (convPoints || []).forEach((p) => {
+      const pick = calGasPick.get(pointKey(p));
+      if (pick !== "A" && pick !== "B" && pick !== "C") return;
+      const pct = numOrNull("calgas-" + pick.toLowerCase() + "-" + spec.key);
+      if (pct == null) return;
+      const area = Number(p[spec.area]);
+      points.push({ x: pct, y: (Number.isFinite(area) ? area : 0) / 1e6 });
+    });
+    let xHi = 0;
+    points.forEach((pt) => { if (pt.x > xHi) xHi = pt.x; });
+    xHi = xHi > 0 ? xHi * 1.06 : 0;
+    return { label: spec.label, color: spec.color, m: m, b: b == null ? 0 : b, points: points, xHi: xHi };
+  });
+  let yMax = 0.5;
+  let xMax = 70;
+  series.forEach((s) => {
+    s.points.forEach((pt) => {
+      if (pt.y > yMax) yMax = pt.y;
+      if (pt.x > xMax) xMax = pt.x;
+    });
+    if (s.m != null && s.xHi > 0) {
+      const end = (s.m * s.xHi + s.b) / 1e6;
+      if (end > yMax) yMax = end;
+    }
+  });
+  const x0 = -2;
+  const x1 = Math.max(74, xMax * 1.08);
+  const y0 = -0.4;
+  const y1 = yMax * 1.12;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0A1018";
+  ctx.fillRect(0, 0, w, h);
+  const pad = { l: 68, r: 18, t: 16, b: 46 };
+  const iw = w - pad.l - pad.r;
+  const ih = h - pad.t - pad.b;
+  const X = (x) => pad.l + ((x - x0) / (x1 - x0)) * iw;
+  const Y = (y) => pad.t + (1 - (y - y0) / (y1 - y0)) * ih;
+  ctx.font = "11px \"Segoe UI\", sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#9AA8BE";
+  ctx.strokeStyle = "#1C2736";
+  ctx.lineWidth = 0.7;
+  for (let tick = 0; tick <= x1; tick += 10) {
+    const x = X(tick);
+    ctx.beginPath();
+    ctx.moveTo(x, pad.t);
+    ctx.lineTo(x, pad.t + ih);
+    ctx.stroke();
+    ctx.fillText(String(tick), x, pad.t + ih + 8);
+  }
+  const yStep = y1 > 16 ? 4 : 2;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (let tick = 0; tick < y1; tick += yStep) {
+    const y = Y(tick);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(pad.l + iw, y);
+    ctx.stroke();
+    ctx.fillText(String(tick), pad.l - 8, y);
+  }
+  ctx.strokeStyle = "#243044";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t);
+  ctx.lineTo(pad.l, pad.t + ih);
+  ctx.lineTo(pad.l + iw, pad.t + ih);
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(16, pad.t + ih / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#F2F6FF";
+  ctx.font = "12px \"Segoe UI\", sans-serif";
+  ctx.fillText("Peak area (10\u2076 \u00b5V\u00b7s)", 0, 0);
+  ctx.restore();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText("Concentration (%)", pad.l + iw / 2, h - 4);
+  series.forEach((s) => {
+    if (s.m == null || s.xHi <= 0) return;
+    ctx.beginPath();
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 1.6;
+    const steps = 80;
+    for (let i = 0; i <= steps; i++) {
+      const x = (s.xHi * i) / steps;
+      const y = (s.m * x + s.b) / 1e6;
+      if (i === 0) ctx.moveTo(X(x), Y(y));
+      else ctx.lineTo(X(x), Y(y));
+    }
+    ctx.stroke();
+  });
+  series.forEach((s) => {
+    s.points.forEach((pt) => {
+      ctx.beginPath();
+      ctx.fillStyle = s.color;
+      ctx.strokeStyle = "#0A1018";
+      ctx.lineWidth = 0.8;
+      ctx.arc(X(pt.x), Y(pt.y), 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  });
+  let ly = pad.t + 8;
+  ctx.font = "13px \"Segoe UI\", sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  series.forEach((s) => {
+    const text = s.m == null
+      ? s.label
+      : s.label + "  y = " + formatCalNumber(s.m) + "x " + (s.b < 0 ? "−" : "+") + " " + formatCalNumber(Math.abs(s.b));
+    const width = ctx.measureText(text).width;
+    ctx.fillStyle = "rgba(10,16,24,0.9)";
+    ctx.fillRect(pad.l + 6, ly - 10, width + 40, 20);
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pad.l + 12, ly);
+    ctx.lineTo(pad.l + 32, ly);
+    ctx.stroke();
+    ctx.fillStyle = "#F2F6FF";
+    ctx.fillText(text, pad.l + 38, ly);
+    ly += 24;
   });
 }
 
@@ -2520,6 +2925,9 @@ function fillAnalysis() {
     phoneTable.className = srcTable.className;
     phoneTable.innerHTML = srcTable.innerHTML;
   }
+  fillCalibration();
+  paintCalSlopes();
+  paintAnalysisCalibration();
 }
 
 function drawSnapshot() {
@@ -2533,6 +2941,7 @@ function drawSnapshot() {
     draw();
   }
   if (hoverX != null) readout(hoverX);
+  document.querySelectorAll("[data-brooks-note]").forEach((el) => { el.textContent = brooksKNote(); });
   updatePfd();
 }
 async function refreshPublic() {
@@ -2559,7 +2968,12 @@ async function refreshPublic() {
   drawSnapshot();
 }
 async function refreshLocal() {
-  const res = await fetch("/api/trend", { cache: "no-store" });
+  const res = await fetch("/api/trend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify(collectVars())
+  });
   if (!res.ok) throw new Error("The lab server did not return the trend (" + res.status + ")");
   data = await res.json();
   await refreshPoints();
@@ -2620,6 +3034,7 @@ document.getElementById("win-b").addEventListener("pointerdown", () => {
 window.addEventListener("resize", () => {
   if (applyMobile() && data) render();
   else draw();
+  drawCalCurve();
 });
 
 const VAR_IDS = [
@@ -2674,14 +3089,234 @@ const BROOKS_K = {
   brooksN2: { calibratedOn: "N2", k: { h2: 1.008, co: 0.995, co2: 0.773, ch4: 0.763, n2: 1.000 } },
   brooksH2: { calibratedOn: "H2", k: { h2: 1.000, co: 0.987, co2: 0.767, ch4: 0.757, n2: 0.992 } }
 };
+function brooksMeterK(pct, factors) {
+  let h2 = Math.max(0, Number(pct.h2) || 0);
+  let co = Math.max(0, Number(pct.co) || 0);
+  let co2 = Math.max(0, Number(pct.co2) || 0);
+  let ch4 = Math.max(0, Number(pct.ch4) || 0);
+  const sum = h2 + co + co2 + ch4;
+  if (sum <= 0) return null;
+  let n2 = 0;
+  if (sum > 100) {
+    const s = 100 / sum;
+    h2 *= s; co *= s; co2 *= s; ch4 *= s;
+  } else n2 = 100 - sum;
+  let den = 0;
+  if (h2 > 0) den += h2 / factors.h2;
+  if (co > 0) den += co / factors.co;
+  if (co2 > 0) den += co2 / factors.co2;
+  if (ch4 > 0) den += ch4 / factors.ch4;
+  if (n2 > 0) den += n2 / factors.n2;
+  if (den <= 0) return null;
+  return 100 / den;
+}
+function brooksKNote() {
+  const fmt = (k) => {
+    const text = k.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+    return text.indexOf(".") < 0 ? text + ".000" : text;
+  };
+  const rows = (convPoints || []).filter((p) => [p.h2, p.co, p.co2, p.ch4].some((v) => v != null && v !== ""));
+  rows.sort((a, b) => String(a.when).localeCompare(String(b.when)));
+  const last = rows.length ? rows[rows.length - 1] : null;
+  if (!last || !data) return "Brooks K follows each injection’s gas composition. The percent short of 100 is nitrogen.";
+  const shownMeters = inletSeries();
+  const parts = [];
+  if (shownMeters.some((s) => s.name === "Inlet Brooks N2" || s.name.startsWith("Inlet Brooks N2 /"))) {
+    const k = brooksMeterK(last, BROOKS_K.brooksN2.k);
+    if (k != null) parts.push("Inlet Brooks N2 × " + fmt(k));
+  }
+  if (shownMeters.some((s) => s.name === "Inlet Brooks H2" || s.name.startsWith("Inlet Brooks H2 /"))) {
+    const k = brooksMeterK(last, BROOKS_K.brooksH2.k);
+    if (k != null) parts.push("Inlet Brooks H2 × " + fmt(k));
+  }
+  const tail = parts.length ? " At the last injection, " + parts.join(". ") + "." : "";
+  return "Brooks K follows each injection. The four gas percents ease from one injection to the next, and the percent short of 100 is nitrogen." + tail;
+}
+function formatCalNumber(n) {
+  const rounded = Math.round(Number(n));
+  const sign = rounded < 0 ? "−" : "";
+  return sign + Math.abs(rounded).toLocaleString("en-US");
+}
+function calSlopeText() {
+  const parts = [
+    ["CO", "cal-co-m", "cal-co-b"],
+    ["CO2", "cal-co2-m", "cal-co2-b"],
+    ["CH4", "cal-ch4-m", "cal-ch4-b"]
+  ].map(([name, mId, bId]) => {
+    const slope = numOrNull(mId);
+    const intercept = numOrNull(bId);
+    if (slope == null) return name + " has no line";
+    const b = intercept == null ? 0 : intercept;
+    const sign = b < 0 ? "−" : "+";
+    return name + " y = " + formatCalNumber(slope) + "x " + sign + " " + formatCalNumber(Math.abs(b));
+  });
+  return "Active calibration. " + parts.join(". ") + ".";
+}
+function paintCalSlopes() {
+  const text = calSlopeText();
+  document.querySelectorAll("[data-cal-slopes]").forEach((el) => { el.textContent = text; });
+}
+function markCalUnsaved() {
+  const status = document.getElementById("cal-save-status");
+  if (status) status.textContent = "Not saved";
+}
+function fitCalGas(key, areaName) {
+  const xs = [];
+  const ys = [];
+  (convPoints || []).forEach((p) => {
+    const pick = calGasPick.get(pointKey(p));
+    if (pick !== "A" && pick !== "B" && pick !== "C") return;
+    const pct = numOrNull("calgas-" + pick.toLowerCase() + "-" + key);
+    if (pct == null) return;
+    const area = Number(p[areaName]);
+    xs.push(pct);
+    ys.push(Number.isFinite(area) ? area : 0);
+  });
+  const distinct = new Set(xs.map((x) => String(x)));
+  if (distinct.size < 2) return null;
+  const n = xs.length;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let i = 0; i < n; i++) {
+    sx += xs[i];
+    sy += ys[i];
+    sxx += xs[i] * xs[i];
+    sxy += xs[i] * ys[i];
+  }
+  const den = n * sxx - sx * sx;
+  if (Math.abs(den) < 1e-9) return null;
+  const slope = (n * sxy - sx * sy) / den;
+  const intercept = (sy - slope * sx) / n;
+  return { slope: Math.round(slope), intercept: Math.round(intercept) };
+}
+async function saveCalibration() {
+  const status = document.getElementById("cal-save-status");
+  if (status) status.textContent = "Saving…";
+  const kept = [];
+  [
+    ["co", "coArea", "cal-co-m", "cal-co-b", "CO"],
+    ["co2", "co2Area", "cal-co2-m", "cal-co2-b", "CO2"],
+    ["ch4", "ch4Area", "cal-ch4-m", "cal-ch4-b", "CH4"]
+  ].forEach(([key, area, mId, bId, label]) => {
+    const fit = fitCalGas(key, area);
+    if (!fit) { kept.push(label); return; }
+    document.getElementById(mId).value = String(fit.slope);
+    document.getElementById(bId).value = String(fit.intercept);
+  });
+  document.getElementById("cal-h2-m").value = "";
+  document.getElementById("cal-h2-b").value = "";
+  const previousUpdated = calibrationUpdated;
+  const previousSig = calibrationSavedSig;
+  calibrationUpdated = new Date().toISOString();
+  calibrationSavedSig = slopeSig();
+  resultsCalculated = false;
+  localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+  paintAnalysisCalibration();
+  paintCalSlopes();
+  drawCalCurve();
+  let varsSaved = false;
+  try {
+    const vars = collectVars();
+    if (vars.name) {
+      const saved = await fetch("/api/vars/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(vars)
+      });
+      if (!saved.ok) throw new Error("Could not save the run variables");
+      varsSaved = true;
+    }
+    await refresh();
+    const table = await fetch("/api/table", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(collectVars())
+    });
+    if (!table.ok) throw new Error("Could not update the injection table");
+    await table.text();
+    draw();
+    drawCalCurve();
+    paintCalSlopes();
+    if (status) {
+      status.textContent = kept.length
+        ? "Saved. " + kept.join(", ") + " kept the previous line. The labeled shots need two concentrations."
+        : "Saved. Tables, graphs, and injection-table.csv use this calibration.";
+    }
+  } catch (err) {
+    if (!varsSaved) {
+      calibrationUpdated = previousUpdated;
+      calibrationSavedSig = previousSig;
+      localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+      paintAnalysisCalibration();
+    }
+    const message = err && err.message ? err.message : String(err);
+    if (status) {
+      status.textContent = message === "Failed to fetch"
+        ? "The lab server is not answering. Leave this page open and try Save calibration again."
+        : message;
+    }
+  }
+}
+let calibrationUpdated = "";
+let calibrationSavedSig = "";
+let resultsCalculated = false;
+function slopeSig() {
+  return ["co", "co2", "ch4"].map((key) => {
+    const slope = numOrNull("cal-" + key + "-m");
+    const intercept = numOrNull("cal-" + key + "-b");
+    return (slope == null ? "" : String(slope)) + ":" + (intercept == null ? "" : String(intercept));
+  }).join("|");
+}
+function formatCalibrationUpdated(iso) {
+  const when = new Date(iso);
+  if (!iso || Number.isNaN(when.getTime())) return "";
+  return when.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function paintAnalysisCalibration() {
+  const el = document.getElementById("analysis-cal-updated");
+  if (!el) return;
+  const when = formatCalibrationUpdated(calibrationUpdated);
+  const same = calibrationSavedSig !== "" && calibrationSavedSig === slopeSig();
+  if (when && same && resultsCalculated) {
+    el.textContent = "Calibration updated: " + when + ". Results are calculated with this calibration.";
+  } else if (when) {
+    el.textContent = "Calibration updated: " + when + ".";
+  } else if (resultsCalculated) {
+    el.textContent = "Results are calculated with this calibration.";
+  } else {
+    el.textContent = "";
+  }
+}
+async function adoptSavedCalibrationTime() {
+  if (calibrationUpdated || PUBLIC) return;
+  const name = document.getElementById("run-name").value.trim();
+  if (!name) return;
+  try {
+    const res = await fetch("/api/vars/load?name=" + encodeURIComponent(name), { cache: "no-store" });
+    if (!res.ok) return;
+    const doc = await res.json();
+    if (typeof doc.calibrationUpdated !== "string" || !doc.calibrationUpdated) return;
+    const c = doc.calibration || {};
+    const sig = ["co", "co2", "ch4"].map((key) => {
+      const gas = c[key] || {};
+      return (gas.slope == null ? "" : String(gas.slope)) + ":" + (gas.intercept == null ? "" : String(gas.intercept));
+    }).join("|");
+    if (sig !== slopeSig()) return;
+    calibrationUpdated = doc.calibrationUpdated;
+    calibrationSavedSig = sig;
+    localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+    paintAnalysisCalibration();
+  } catch (err) { /* the results line stays blank until the next save */ }
+}
 function collectVars() {
   return {
     name: document.getElementById("run-name").value.trim(),
+    calibrationUpdated: calibrationUpdated,
     calibration: {
       co: { slope: numOrNull("cal-co-m"), intercept: numOrNull("cal-co-b") },
       co2: { slope: numOrNull("cal-co2-m"), intercept: numOrNull("cal-co2-b") },
       ch4: { slope: numOrNull("cal-ch4-m"), intercept: numOrNull("cal-ch4-b") },
-      h2: { slope: numOrNull("cal-h2-m"), intercept: numOrNull("cal-h2-b") }
+      h2: { slope: numOrNull("cal-h2-m"), intercept: numOrNull("cal-h2-b") },
+      gases: calGasComps()
     },
     brooksN2: BROOKS_K.brooksN2,
     brooksH2: BROOKS_K.brooksH2,
@@ -2689,7 +3324,8 @@ function collectVars() {
       h2: numOrNull("feed-h2"), co: numOrNull("feed-co"), co2: numOrNull("feed-co2"),
       ch4: numOrNull("feed-ch4"), n2: numOrNull("feed-n2"),
       gases: extraGases()
-    }
+    },
+    calInjections: Object.fromEntries(calGasPick)
   };
 }
 function applyVars(doc) {
@@ -2704,6 +3340,17 @@ function applyVars(doc) {
   set("cal-co2-m", c.co2 && c.co2.slope); set("cal-co2-b", c.co2 && c.co2.intercept);
   set("cal-ch4-m", c.ch4 && c.ch4.slope); set("cal-ch4-b", c.ch4 && c.ch4.intercept);
   set("cal-h2-m", c.h2 && c.h2.slope); set("cal-h2-b", c.h2 && c.h2.intercept);
+  const gases = c.gases || {};
+  ["a", "b", "c"].forEach((letter) => {
+    const g = gases[letter.toUpperCase()] || {};
+    set("calgas-" + letter + "-name", g.name || "");
+    ["h2", "co", "co2", "ch4", "n2"].forEach((k) => set("calgas-" + letter + "-" + k, g[k]));
+  });
+  calGasPick.clear();
+  const picks = doc.calInjections || {};
+  Object.keys(picks).forEach((k) => {
+    if (calPickOk(picks[k])) calGasPick.set(k, picks[k]);
+  });
   const f = doc.feed || {};
   ["h2","co","co2","ch4","n2"].forEach((g) => set("feed-" + g, f[g]));
   clearExtraGases();
@@ -2711,8 +3358,114 @@ function applyVars(doc) {
   extras.forEach((g) => addFeedGas(g && g.name, g && g.percent));
   if (!extras.length && f.other) addFeedGas("Other", f.other);
   set("run-name", doc.name);
+  calibrationUpdated = typeof doc.calibrationUpdated === "string" ? doc.calibrationUpdated : "";
+  calibrationSavedSig = calibrationUpdated ? slopeSig() : "";
+  resultsCalculated = false;
   feedCheck();
+  calGasCheck();
+  fillCalibration();
+  paintCalSlopes();
+  paintAnalysisCalibration();
   localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+}
+function calGasName(letter) {
+  const el = document.getElementById("calgas-" + letter.toLowerCase() + "-name");
+  const text = el && el.value.trim();
+  if (text) return text;
+  return "Unnamed " + ({ a: "1", b: "2", c: "3" }[letter.toLowerCase()] || "");
+}
+function calFillBalance(input) {
+  const match = /^calgas-([abc])-(h2|co|co2|ch4|n2)$/.exec(input.id || "");
+  if (!match || input.value.trim().toLowerCase() !== "bal") return false;
+  const keys = ["h2", "co", "co2", "ch4", "n2"];
+  let sum = 0;
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i] === match[2]) continue;
+    const el = document.getElementById("calgas-" + match[1] + "-" + keys[i]);
+    const raw = el ? el.value.trim() : "";
+    const n = Number(raw);
+    if (raw === "" || !Number.isFinite(n)) return false;
+    sum += Math.round(n * 1000);
+  }
+  const bal = 100000 - sum;
+  const sign = bal < 0 ? "-" : "";
+  const abs = Math.abs(bal);
+  const whole = Math.floor(abs / 1000);
+  const frac = String(abs % 1000).padStart(3, "0").replace(/0+$/, "");
+  input.value = sign + whole + (frac ? "." + frac : "");
+  return true;
+}
+function calGasComps() {
+  const gas = (letter) => {
+    const nameEl = document.getElementById("calgas-" + letter + "-name");
+    const comp = { name: nameEl ? nameEl.value : "" };
+    ["h2", "co", "co2", "ch4", "n2"].forEach((k) => { comp[k] = numOrNull("calgas-" + letter + "-" + k); });
+    return comp;
+  };
+  return { A: gas("a"), B: gas("b"), C: gas("c") };
+}
+const calUndo = [];
+let calBefore = null;
+let calUndoLock = false;
+function calState() {
+  const fields = {};
+  document.querySelectorAll("#cal input").forEach((el) => {
+    if (el.id && el.id !== "cal-show-hidden") fields[el.id] = el.value;
+  });
+  return JSON.stringify({ fields: fields, picks: Object.fromEntries(calGasPick) });
+}
+function calCommitUndo() {
+  if (calUndoLock) return;
+  const now = calState();
+  if (calBefore == null) { calBefore = now; return; }
+  if (calBefore === now) return;
+  calUndo.push(calBefore);
+  if (calUndo.length > 100) calUndo.shift();
+  calBefore = now;
+}
+function calApplyUndo(raw) {
+  const snap = JSON.parse(raw);
+  const slopeIds = ["cal-co-m", "cal-co-b", "cal-co2-m", "cal-co2-b", "cal-ch4-m", "cal-ch4-b", "cal-h2-m", "cal-h2-b"];
+  const slopesBefore = slopeIds.map((id) => document.getElementById(id).value).join("|");
+  calUndoLock = true;
+  Object.keys(snap.fields).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = snap.fields[id];
+  });
+  calGasPick.clear();
+  Object.keys(snap.picks || {}).forEach((k) => {
+    if (calPickOk(snap.picks[k])) calGasPick.set(k, snap.picks[k]);
+  });
+  calGasCheck();
+  fillCalibration();
+  localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+  calBefore = calState();
+  calUndoLock = false;
+  const slopesAfter = slopeIds.map((id) => document.getElementById(id).value).join("|");
+  if (slopesBefore !== slopesAfter) refreshPoints().then(() => { if (data) draw(); });
+}
+function calGasCheck() {
+  const parts = [];
+  let over = false;
+  ["A", "B", "C"].forEach((letter) => {
+    let sum = 0;
+    let any = false;
+    ["h2", "co", "co2", "ch4", "n2"].forEach((k) => {
+      const el = document.getElementById("calgas-" + letter.toLowerCase() + "-" + k);
+      if (!el || el.value.trim() === "") return;
+      const n = Number(el.value);
+      if (!Number.isFinite(n)) return;
+      any = true;
+      sum += n;
+    });
+    if (!any) return;
+    parts.push(calGasName(letter) + " " + sum.toFixed(2) + "%");
+    if (Number(sum.toFixed(2)) > 100) over = true;
+  });
+  const total = document.getElementById("calgas-total");
+  if (total) total.textContent = parts.length ? "Total " + parts.join(" · ") : "Total —";
+  const warn = document.getElementById("calgas-warn");
+  if (warn) warn.hidden = !over;
 }
 function feedCheck() {
   const ids = ["feed-h2","feed-co","feed-co2","feed-ch4","feed-n2"];
@@ -2756,11 +3509,58 @@ document.getElementById("feed-add").addEventListener("click", () => {
   addFeedGas("", null).focus();
 });
 let pointTimer = null;
-document.getElementById("cal").addEventListener("input", () => {
+document.getElementById("inputs").addEventListener("input", (ev) => {
+  const id = ev.target && ev.target.id;
+  if (!id || id.indexOf("feed-") !== 0) return;
   feedCheck();
   localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
   clearTimeout(pointTimer);
-  pointTimer = setTimeout(() => { refreshPoints().then(() => { if (data) draw(); }); }, 400);
+  pointTimer = setTimeout(() => refresh(), 400);
+});
+document.getElementById("cal").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  const t = ev.target;
+  if (!t || !calFillBalance(t)) return;
+  ev.preventDefault();
+  t.dispatchEvent(new Event("input", { bubbles: true }));
+});
+document.getElementById("cal").addEventListener("focusin", (ev) => {
+  if (calUndoLock) return;
+  const t = ev.target;
+  if (!t || !t.matches || !t.matches("input, select")) return;
+  calBefore = calState();
+});
+document.getElementById("cal").addEventListener("input", (ev) => {
+  const id = ev.target && ev.target.id ? ev.target.id : "";
+  if (id === "cal-show-hidden") {
+    fillCalibration();
+    return;
+  }
+  calCommitUndo();
+  if (id.indexOf("calgas-") === 0 || (ev.target && ev.target.closest && ev.target.closest("#cal-table"))) {
+    if (id.indexOf("calgas-") === 0) calGasCheck();
+    if (id.indexOf("calgas-") === 0) markCalUnsaved();
+    if (id.indexOf("calgas-") === 0 && id.endsWith("-name")) fillCalibration();
+    else drawCalCurve();
+    localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+    return;
+  }
+  feedCheck();
+  localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+  clearTimeout(pointTimer);
+  const feedEdit = ev.target && ev.target.id && ev.target.id.indexOf("feed-") === 0;
+  pointTimer = setTimeout(() => {
+    if (feedEdit) refresh();
+    else refreshPoints().then(() => { if (data) draw(); });
+  }, 400);
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "z" && ev.key !== "Z") return;
+  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey) return;
+  const cal = document.getElementById("cal");
+  if (!cal || cal.hidden || !calUndo.length) return;
+  ev.preventDefault();
+  calApplyUndo(calUndo.pop());
 });
 function seriesLatest(name) {
   if (!data || !data.series) return null;
@@ -2788,15 +3588,17 @@ function updatePfd() {
   set("pfd-press", press ? pfdNum(shown(press.series, press.value)) + " " + pressUnit : "—");
   const temp = seriesLatest("Reactor");
   set("pfd-rt", temp ? pfdNum(temp.value) + " °C" : "—");
-  const heat = seriesLatest("Reactor output");
-  set("pfd-rheat", heat ? pfdNum(heat.value) + " %" : "—");
   const ip = seriesLatest("Pressure output");
   set("pfd-ip", ip ? pfdNum(ip.value) + " %" : "—");
+  const n2 = seriesLatest("Inlet Brooks N2");
+  set("pfd-n2", n2 ? pfdNum(shown(n2.series, n2.value)) + " " + flowUnit : "—");
+  const h2 = seriesLatest("Inlet Brooks H2");
+  set("pfd-h2", h2 ? pfdNum(shown(h2.series, h2.value)) + " " + flowUnit : "—");
   const when = document.getElementById("pfd-when");
   if (when) {
     when.textContent = data && data.updated
-      ? "Latest sample " + data.updated.replace("T", " ") + ". Blue pills follow the trend. Gray pills are on the drawing and are not in the live log."
-      : "Latest sample loads with the trend.";
+      ? "Latest sample " + data.updated.replace("T", " ") + ". Reactor temperature is the top thermocouple."
+      : "Latest sample loads with the trend. Reactor temperature is the top thermocouple.";
   }
 }
 function showPfdConfig(which) {
@@ -2812,24 +3614,31 @@ function showTab(which) {
   const trend = which === "trend";
   const analysis = which === "analysis";
   const cal = which === "cal";
+  const inputs = which === "inputs";
   const info = which === "info";
   const pfd = which === "pfd";
+  const equations = which === "equations";
   document.getElementById("tab-trend").classList.toggle("on", trend);
   document.getElementById("tab-pfd").classList.toggle("on", pfd);
   document.getElementById("tab-analysis").classList.toggle("on", analysis);
   document.getElementById("tab-cal").classList.toggle("on", cal);
+  document.getElementById("tab-inputs").classList.toggle("on", inputs);
+  document.getElementById("tab-equations").classList.toggle("on", equations);
   document.getElementById("tab-info").classList.toggle("on", info);
   document.getElementById("window").hidden = !trend;
   document.getElementById("charts").hidden = !trend;
   document.getElementById("foot").hidden = !trend;
   document.getElementById("analysis").hidden = !analysis;
   document.getElementById("cal").hidden = !cal;
+  document.getElementById("inputs").hidden = !inputs;
   document.getElementById("info").hidden = !info;
+  document.getElementById("equations").hidden = !equations;
   document.getElementById("pfd").hidden = !pfd;
   if (trend || analysis) draw();
   if (analysis) fillAnalysis();
+  if (cal) fillCalibration();
   if (pfd) updatePfd();
-  if (cal) refreshVarList().catch((err) => varStatus(String(err)));
+  if (inputs) refreshVarList().catch((err) => varStatus(String(err)));
   if (info) loadPaths().catch((err) => pathStatus(String(err)));
 }
 const PATH_KEYS = ["specview", "cole", "gc", "calibration", "injectionTable"];
@@ -2911,17 +3720,82 @@ document.getElementById("info").addEventListener("click", async (ev) => {
   }
 });
 function ticketStatus(text) { document.getElementById("ticket-status").textContent = text; }
-function closeTicket() {
-  document.getElementById("ticket-modal").hidden = true;
+const ticketFiles = [];
+let ticketThumbs = [];
+function paintTicketFiles() {
+  ticketThumbs.forEach((url) => URL.revokeObjectURL(url));
+  ticketThumbs = [];
+  const list = document.getElementById("ticket-file-list");
+  list.replaceChildren();
+  ticketFiles.forEach((file, index) => {
+    const li = document.createElement("li");
+    if (file.type && file.type.indexOf("image/") === 0) {
+      const img = document.createElement("img");
+      const url = URL.createObjectURL(file);
+      ticketThumbs.push(url);
+      img.src = url;
+      img.alt = "";
+      li.appendChild(img);
+    }
+    const name = document.createElement("span");
+    name.textContent = file.name;
+    li.appendChild(name);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      ticketFiles.splice(index, 1);
+      paintTicketFiles();
+    });
+    li.appendChild(remove);
+    list.appendChild(li);
+  });
 }
-document.getElementById("open-ticket").addEventListener("click", () => {
-  ticketStatus("");
-  document.getElementById("ticket-modal").hidden = false;
-  document.getElementById("ticket-email").focus();
+function addTicketFiles(list) {
+  Array.from(list || []).forEach((file) => {
+    if (ticketFiles.length >= 4) { ticketStatus("You can attach up to 4 files"); return; }
+    if (file.size > 3 * 1024 * 1024) { ticketStatus(file.name + " is larger than 3 MB"); return; }
+    ticketFiles.push(file);
+  });
+  paintTicketFiles();
+}
+function filePayload(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      resolve({ name: file.name, type: file.type || "", data: result.slice(result.indexOf(",") + 1) });
+    };
+    reader.onerror = () => reject(reader.error || new Error("Could not read " + file.name));
+    reader.readAsDataURL(file);
+  });
+}
+document.getElementById("ticket-add-file").addEventListener("click", () => {
+  document.getElementById("ticket-files").click();
 });
-document.getElementById("ticket-cancel").addEventListener("click", closeTicket);
-document.getElementById("ticket-modal").addEventListener("click", (ev) => {
-  if (ev.target.id === "ticket-modal") closeTicket();
+document.getElementById("ticket-files").addEventListener("change", (ev) => {
+  addTicketFiles(ev.target.files);
+  ev.target.value = "";
+});
+document.getElementById("ticket-form").addEventListener("paste", (ev) => {
+  const items = ev.clipboardData && ev.clipboardData.items;
+  if (!items) return;
+  const shots = [];
+  Array.from(items).forEach((item) => {
+    if (item.kind !== "file" || item.type.indexOf("image/") !== 0) return;
+    const file = item.getAsFile();
+    if (!file) return;
+    const ext = item.type === "image/jpeg" ? "jpg" : (item.type.split("/")[1] || "png");
+    shots.push(new File([file], "screenshot-" + Date.now() + "." + ext, { type: item.type }));
+  });
+  if (!shots.length) return;
+  ev.preventDefault();
+  addTicketFiles(shots);
+});
+document.getElementById("ticket-form").addEventListener("dragover", (ev) => { ev.preventDefault(); });
+document.getElementById("ticket-form").addEventListener("drop", (ev) => {
+  ev.preventDefault();
+  if (ev.dataTransfer && ev.dataTransfer.files.length) addTicketFiles(ev.dataTransfer.files);
 });
 document.getElementById("ticket-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -2933,10 +3807,12 @@ document.getElementById("ticket-form").addEventListener("submit", async (ev) => 
   send.disabled = true;
   ticketStatus("Sending…");
   try {
+    const files = [];
+    for (const file of ticketFiles) files.push(await filePayload(file));
     const res = await fetch("/api/support", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, message: message })
+      body: JSON.stringify({ email: email, message: message, files: files })
     });
     const body = await res.json();
     if (!res.ok) { ticketStatus(body.error || "Could not file the request"); return; }
@@ -2966,6 +3842,8 @@ document.getElementById("ticket-form").addEventListener("submit", async (ev) => 
     status.appendChild(again);
     status.append(".");
     document.getElementById("ticket-message").value = "";
+    ticketFiles.splice(0, ticketFiles.length);
+    paintTicketFiles();
   } catch (err) {
     ticketStatus(String(err));
   } finally {
@@ -3005,10 +3883,28 @@ document.getElementById("balance-canvas").addEventListener("mousemove", (ev) => 
 document.getElementById("balance-canvas").addEventListener("mouseleave", () => {
   balanceHover = null;
   const readout = document.getElementById("balance-readout");
-  if (readout) readout.textContent = "Move across the graph to read an injection.";
+  if (readout) { readout.textContent = ""; readout.hidden = true; }
   draw();
 });
 document.getElementById("tab-info").addEventListener("click", () => showTab("info"));
+document.getElementById("tab-equations").addEventListener("click", () => showTab("equations"));
+document.getElementById("tab-inputs").addEventListener("click", () => showTab("inputs"));
+document.getElementById("cal-save").addEventListener("click", () => { saveCalibration(); });
+document.getElementById("feed-save").addEventListener("click", async () => {
+  const status = document.getElementById("feed-status");
+  status.textContent = "Saving feed gas…";
+  try {
+    const res = await fetch("/api/feedgas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(collectVars().feed)
+    });
+    const body = await res.json();
+    status.textContent = res.ok && body.file ? "Saved " + body.file : (body.error || "Could not save feed gas");
+  } catch (err) {
+    status.textContent = "Could not save feed gas";
+  }
+});
 document.getElementById("var-save").addEventListener("click", async () => {
   const res = await fetch("/api/vars/save", {
     method: "POST",
@@ -3031,23 +3927,92 @@ document.getElementById("var-save-as").addEventListener("click", async () => {
   if (!res.ok) { varStatus(body.error || "Save failed"); return; }
   varStatus(body.file ? "Saved " + body.file : "Save canceled");
 });
+let labNotesReady = false;
+let labNotesTimer = 0;
+function labNotesFileName() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return "labnotes-" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + ".txt";
+}
+async function saveLabNotes(confirm) {
+  if (PUBLIC || !labNotesReady) return;
+  const content = document.getElementById("lab-notes").value;
+  const file = document.getElementById("lab-notes-file");
+  try {
+    const res = await fetch("/api/lab-notes", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: content })
+    });
+    const body = await res.json();
+    if (!file) return;
+    if (res.ok && body.file) file.textContent = confirm ? "Saved " + body.file : "Saves automatically as " + body.file;
+    else file.textContent = "Could not save lab notes";
+  } catch (err) {
+    if (file) file.textContent = "Could not save lab notes";
+  }
+}
+async function loadLabNotes() {
+  const el = document.getElementById("lab-notes");
+  const file = document.getElementById("lab-notes-file");
+  if (!el) return;
+  if (PUBLIC) {
+    if (file) file.textContent = "Lab notes are saved on the lab computer.";
+    return;
+  }
+  try {
+    const res = await fetch("/api/lab-notes", { cache: "no-store" });
+    const body = await res.json();
+    if (res.ok && body.content != null && body.exists !== false) el.value = body.content;
+    if (file) file.textContent = "Saves automatically as " + ((body && body.file) || labNotesFileName());
+  } catch (err) {
+    if (file) file.textContent = "Saves automatically as " + labNotesFileName();
+  }
+  labNotesReady = true;
+}
+const labNotesEl = document.getElementById("lab-notes");
+if (labNotesEl) {
+  labNotesEl.addEventListener("input", () => {
+    const file = document.getElementById("lab-notes-file");
+    if (file) file.textContent = "Saving…";
+    clearTimeout(labNotesTimer);
+    labNotesTimer = setTimeout(() => saveLabNotes(true), 400);
+  });
+}
+loadLabNotes();
 document.getElementById("download-table").addEventListener("click", async () => {
   const status = document.getElementById("table-status");
-  status.textContent = "Building the table…";
+  status.textContent = "Building the package…";
   try {
-    const res = await fetch("/api/table", {
+    clearTimeout(labNotesTimer);
+    await saveLabNotes(false);
+    const payload = collectVars();
+    if (labNotesReady) payload.notes = document.getElementById("lab-notes").value;
+    const res = await fetch("/api/results-pack", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(collectVars())
+      body: JSON.stringify(payload)
     });
-    if (!res.ok) { status.textContent = await res.text(); return; }
+    if (!res.ok) {
+      let message = "Download failed";
+      try {
+        const body = await res.json();
+        message = body.error || message;
+      } catch (err) {
+        message = await res.text();
+      }
+      status.textContent = message;
+      return;
+    }
     const blob = await res.blob();
+    const match = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "");
+    const name = match ? match[1] : ("minipilot-results-" + Date.now() + ".zip");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "injection-table.csv";
+    a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
-    status.textContent = "Downloaded injection-table.csv";
+    status.textContent = "Downloaded " + name;
   } catch (err) {
     status.textContent = String(err);
   }
@@ -3060,6 +4025,7 @@ document.getElementById("var-load").addEventListener("click", async () => {
   if (!res.ok) { varStatus(body.error || "Load failed"); return; }
   applyVars(body);
   varStatus("Loaded " + name);
+  refresh();
 });
 document.getElementById("var-load-from").addEventListener("click", async () => {
   varStatus("Choose a file in the open window…");
@@ -3069,302 +4035,19 @@ document.getElementById("var-load-from").addEventListener("click", async () => {
   if (!body.file) { varStatus("Load canceled"); return; }
   applyVars(body.data);
   varStatus("Loaded " + body.file);
+  refresh();
 });
 try {
   const draft = localStorage.getItem("minipilot-run-vars");
   if (draft) applyVars(JSON.parse(draft));
 } catch (err) { /* keep the blank sheet */ }
+adoptSavedCalibrationTime();
 
-/* Floating lab notes. Text is stored in live/dev-notes.json (survives reload and
-   server restart). Position and collapsed state stay in localStorage. */
-function mountDevNotes() {
-  if (document.getElementById("minipilot-dev-notes")) return;
-  const NOTE_WIDTH = 240;
-  const HEADER_HEIGHT = 28;
-  const STORAGE_KEY = "minipilot-dev-notes-v1";
-  const SERVER_SAVE_MS = 400;
-  const PULL_MS = 12000;
-  const SYNC_CHANNEL = "minipilot-dev-notes-sync";
-
-  function defaultPosition() {
-    const bar = document.querySelector(".topbar");
-    const below = bar ? Math.round(bar.getBoundingClientRect().bottom) + 16 : 320;
-    return clampPosition(window.innerWidth - NOTE_WIDTH - 24, below);
-  }
-  function clampPosition(x, y) {
-    const maxX = Math.max(8, window.innerWidth - NOTE_WIDTH - 8);
-    const maxY = Math.max(56, window.innerHeight - HEADER_HEIGHT - 48);
-    return {
-      x: Math.max(8, Math.min(x, maxX)),
-      y: Math.max(56, Math.min(y, maxY))
-    };
-  }
-  function loadLocal() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) || {};
-        const pos = clampPosition(
-          Number.isFinite(parsed.x) ? parsed.x : defaultPosition().x,
-          Number.isFinite(parsed.y) ? parsed.y : defaultPosition().y
-        );
-        return {
-          content: typeof parsed.content === "string" ? parsed.content : "",
-          collapsed: Boolean(parsed.collapsed),
-          updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
-          ...pos
-        };
-      }
-    } catch (err) { /* ignore corrupt storage */ }
-    return { content: "", collapsed: false, updatedAt: "", ...defaultPosition() };
-  }
-  function saveLocal() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* quota */ }
-  }
-  function chevron(collapsed) {
-    if (collapsed) {
-      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
-    }
-    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  }
-
-  let state = loadLocal();
-  let hydrated = false;
-  let dirty = false;
-  let saveTimer = null;
-  let saveInFlight = false;
-  let saveAgain = false;
-  let ackContent = null;
-  let drag = null;
-  let syncChannel = null;
-  try {
-    syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(SYNC_CHANNEL) : null;
-  } catch (err) { syncChannel = null; }
-
-  const root = document.createElement("div");
-  root.id = "minipilot-dev-notes";
-  root.className = "dev-sticky-note";
-  root.setAttribute("role", "complementary");
-  root.setAttribute("aria-label", "Lab notes");
-  const header = document.createElement("div");
-  header.className = "dev-sticky-note__header";
-  const dragHandle = document.createElement("div");
-  dragHandle.className = "dev-sticky-note__drag";
-  const title = document.createElement("span");
-  title.className = "dev-sticky-note__title";
-  title.textContent = "LAB NOTES";
-  dragHandle.appendChild(title);
-  const collapseBtn = document.createElement("button");
-  collapseBtn.type = "button";
-  collapseBtn.className = "dev-sticky-note__collapse";
-  header.append(dragHandle, collapseBtn);
-  const body = document.createElement("div");
-  body.className = "dev-sticky-note__body";
-  const area = document.createElement("textarea");
-  area.className = "dev-sticky-note__textarea";
-  area.spellcheck = true;
-  area.placeholder = "Lab notes…";
-  area.setAttribute("aria-label", "Lab notes");
-  body.appendChild(area);
-  root.append(header, body);
-  document.body.appendChild(root);
-
-  function applyLayout() {
-    root.style.left = state.x + "px";
-    root.style.top = state.y + "px";
-    root.style.width = NOTE_WIDTH + "px";
-    root.classList.toggle("dev-sticky-note--collapsed", state.collapsed);
-    body.hidden = state.collapsed;
-    header.classList.toggle("dev-sticky-note__header--collapsed", state.collapsed);
-    collapseBtn.setAttribute("aria-label", state.collapsed ? "Expand lab notes" : "Collapse lab notes");
-    collapseBtn.innerHTML = chevron(state.collapsed);
-  }
-  function applyContent() {
-    if (area.value !== state.content) area.value = state.content;
-  }
-  function notifyPeers() {
-    try {
-      if (syncChannel) syncChannel.postMessage({
-        type: "dev-notes-updated",
-        updatedAt: state.updatedAt,
-        content: state.content
-      });
-    } catch (err) { /* channel closed */ }
-  }
-  async function persistServer(saveOpts) {
-    if (!hydrated) return;
-    if (!dirty && ackContent !== null && state.content === ackContent) return;
-    if (saveInFlight) { saveAgain = true; return; }
-    saveInFlight = true;
-    const content = state.content;
-    try {
-      const r = await fetch("/api/dev-notes", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
-        keepalive: Boolean(saveOpts && saveOpts.keepalive),
-        cache: "no-store"
-      });
-      const data = await r.json().catch(() => null);
-      if (data && data.ok && data.note && state.content === content) {
-        dirty = false;
-        ackContent = content;
-        state = Object.assign({}, state, { updatedAt: String(data.note.updatedAt || state.updatedAt || "") });
-        saveLocal();
-        notifyPeers();
-      }
-    } catch (err) { /* keep the local draft; retry on the next edit */ }
-    finally {
-      saveInFlight = false;
-      if (saveAgain || dirty) {
-        saveAgain = false;
-        if (dirty) persistServer(saveOpts);
-      }
-    }
-  }
-  function scheduleServerSave() {
-    saveLocal();
-    if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      persistServer();
-    }, SERVER_SAVE_MS);
-  }
-  function flushSave() {
-    if (!dirty && ackContent !== null && state.content === ackContent) return;
-    saveLocal();
-    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-    persistServer({ keepalive: true });
-  }
-  async function hydrateFromServer() {
-    try {
-      const r = await fetch("/api/dev-notes", { cache: "no-store" });
-      const data = await r.json();
-      if (!data || !data.ok || !data.note) {
-        hydrated = true;
-        if (dirty || state.content) persistServer();
-        return;
-      }
-      const serverContent = typeof data.note.content === "string" ? data.note.content : "";
-      const serverUpdated = String(data.note.updatedAt || "");
-      const localUpdated = String(state.updatedAt || "");
-      if (dirty) {
-        hydrated = true;
-        persistServer();
-        return;
-      }
-      const preferLocal =
-        ackContent === null &&
-        Boolean(state.content) &&
-        state.content !== serverContent &&
-        (!serverContent || (localUpdated && serverUpdated && localUpdated > serverUpdated));
-      if (preferLocal) {
-        hydrated = true;
-        persistServer();
-        return;
-      }
-      const contentChanged = serverContent !== state.content;
-      state = Object.assign({}, state, {
-        content: serverContent,
-        updatedAt: serverUpdated || state.updatedAt || ""
-      });
-      ackContent = serverContent;
-      saveLocal();
-      if (contentChanged && document.activeElement !== area) applyContent();
-    } catch (err) { /* offline — keep the local draft */ }
-    finally {
-      hydrated = true;
-      if (dirty) persistServer();
-    }
-  }
-
-  applyLayout();
-  applyContent();
-
-  collapseBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    state = Object.assign({}, state, { collapsed: !state.collapsed });
-    saveLocal();
-    applyLayout();
-    if (!state.collapsed) hydrateFromServer();
-  });
-  collapseBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
-
-  dragHandle.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    drag = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: state.x,
-      origY: state.y
-    };
-    dragHandle.setPointerCapture(e.pointerId);
-  });
-  dragHandle.addEventListener("pointermove", (e) => {
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    const pos = clampPosition(drag.origX + (e.clientX - drag.startX), drag.origY + (e.clientY - drag.startY));
-    state = Object.assign({}, state, pos);
-    applyLayout();
-  });
-  function endDrag(e) {
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    drag = null;
-    try { dragHandle.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
-    saveLocal();
-  }
-  dragHandle.addEventListener("pointerup", endDrag);
-  dragHandle.addEventListener("pointercancel", endDrag);
-
-  area.addEventListener("input", () => {
-    dirty = true;
-    state = Object.assign({}, state, { content: area.value, updatedAt: new Date().toISOString() });
-    scheduleServerSave();
-  });
-  area.addEventListener("blur", () => flushSave());
-
-  if (syncChannel) {
-    syncChannel.addEventListener("message", (ev) => {
-      const msg = ev && ev.data;
-      if (!msg || msg.type !== "dev-notes-updated" || dirty) return;
-      const peerContent = typeof msg.content === "string" ? msg.content : null;
-      if (peerContent == null || peerContent === state.content) return;
-      state = Object.assign({}, state, {
-        content: peerContent,
-        updatedAt: String(msg.updatedAt || state.updatedAt || "")
-      });
-      ackContent = peerContent;
-      saveLocal();
-      if (document.activeElement !== area) applyContent();
-    });
-  }
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flushSave();
-    else hydrateFromServer();
-  });
-  window.addEventListener("pagehide", () => flushSave());
-  window.addEventListener("resize", () => {
-    const pos = clampPosition(state.x, state.y);
-    state = Object.assign({}, state, pos);
-    saveLocal();
-    applyLayout();
-  });
-  setInterval(() => {
-    if (document.visibilityState === "hidden") return;
-    if (dirty || document.activeElement === area) return;
-    hydrateFromServer();
-  }, PULL_MS);
-
-  hydrateFromServer();
-}
 if (PUBLIC) {
   applyMobile();
   refresh();
   setInterval(refresh, 3000);
 } else {
-  mountDevNotes();
   loadPaths().catch((err) => pathStatus(String(err)));
   refresh();
   setInterval(refresh, 3000);

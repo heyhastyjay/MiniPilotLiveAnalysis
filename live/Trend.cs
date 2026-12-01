@@ -93,6 +93,13 @@ public static class Trend {
       var b = Need(4);
       return (uint)((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]);
     }
+    public int I32b() {
+      var b = Need(4);
+      return (b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3];
+    }
+    public double F64() {
+      return Trend.F64(Need(8));
+    }
     public string Str() {
       uint length = U32b();
       if (length > 1000000) throw new Exception("strlen");
@@ -112,6 +119,180 @@ public static class Trend {
     double v = BitConverter.ToDouble(rev, 0);
     if (double.IsNaN(v) || double.IsInfinity(v)) return null;
     return v;
+  }
+
+  class Peak {
+    public string Name;
+    public double Rt;
+    public double Area;
+    public double Height;
+    public double Pct;
+  }
+
+  static double F64(byte[] raw) {
+    // Each 32-bit half is stored byte-swapped. Reading those bytes as a
+    // little-endian double is the peak-table number.
+    byte[] ordered = new byte[] { raw[3], raw[2], raw[1], raw[0], raw[7], raw[6], raw[5], raw[4] };
+    return BitConverter.ToDouble(ordered, 0);
+  }
+
+  static Peak ReadPeak(Rst r) {
+    for (int k = 0; k < 6; k++) r.I32b();
+    r.F64();
+    double retentionS = r.F64();
+    r.F64();
+    double area = r.F64();
+    double height = r.F64();
+    for (int k = 0; k < 9; k++) r.U32b();
+    r.F64();
+    r.F64();
+    string component = r.Str();
+    r.I32b();
+    r.I32b();
+    r.I32b();
+    r.F64();
+    double fraction = r.F64();
+    for (int k = 0; k < 4; k++) r.F64();
+    r.U32b();
+    r.U32b();
+    r.F64();
+    r.Need(40);
+    return new Peak { Name = component, Rt = retentionS / 60.0, Area = area, Height = height, Pct = fraction * 100.0 };
+  }
+
+  static bool Plausible(Peak peak) {
+    if (double.IsNaN(peak.Rt) || double.IsInfinity(peak.Rt)) return false;
+    if (double.IsNaN(peak.Area) || double.IsInfinity(peak.Area)) return false;
+    if (double.IsNaN(peak.Height) || double.IsInfinity(peak.Height)) return false;
+    if (peak.Rt <= 0 || peak.Rt > 180) return false;
+    return peak.Pct >= -1.0 && peak.Pct <= 110.0;
+  }
+
+  static bool AreasMatch(double total, double got) {
+    double tol = Math.Max(1e-4, Math.Abs(total) * 1e-8);
+    return Math.Abs(got - total) <= tol;
+  }
+
+  static void SkipGroups(Rst r) {
+    r.Need(4);
+    uint count = r.U32b();
+    if (count > 10000) throw new Exception("groups");
+    for (int i = 0; i < count; i++) {
+      r.Str();
+      r.U32b();
+      r.U32b();
+      for (int k = 0; k < 5; k++) r.F64();
+      for (int k = 0; k < 3; k++) r.U32b();
+      for (int k = 0; k < 5; k++) r.F64();
+      for (int k = 0; k < 3; k++) r.U32b();
+    }
+  }
+
+  static List<Peak> ScanPeaks(byte[] data, double totalArea) {
+    List<Peak> best = null;
+    double bestDiff = 1e300;
+    for (int pos = 0; pos + 4 <= data.Length; pos += 4) {
+      if (data[pos] != 0) continue;
+      var trial = new Rst();
+      trial.data = data;
+      trial.i = pos;
+      try {
+        uint count = trial.U32b();
+        if (count == 0 || count > 100) continue;
+        var peaks = new List<Peak>();
+        double sum = 0;
+        for (int i = 0; i < count; i++) {
+          Peak peak = ReadPeak(trial);
+          if (!Plausible(peak)) throw new Exception("skip");
+          peaks.Add(peak);
+          sum += peak.Area;
+        }
+        if (!AreasMatch(totalArea, sum)) continue;
+        double diff = Math.Abs(sum - totalArea);
+        if (diff < bestDiff) { best = peaks; bestDiff = diff; }
+      } catch { }
+    }
+    if (best == null) throw new Exception("no peak table");
+    best.Sort((a, b) => a.Rt.CompareTo(b.Rt));
+    return best;
+  }
+
+  static List<Peak> ReadPeaks(byte[] data) {
+    var r = new Rst();
+    r.data = data;
+    r.i = 0;
+    var mag = r.Need(4);
+    if (mag[0] != (byte)'P') throw new Exception("not rst");
+    for (int k = 0; k < 6; k++) r.U32b();
+    r.Str(); r.Str(); r.Str(); r.Str();
+    r.Ts();
+    r.Str(); r.Str();
+    r.Ts();
+    r.Str();
+    r.U32b(); r.U32b();
+    r.Str(); r.Str();
+    double total = r.F64();
+    r.F64(); r.F64(); r.F64();
+    r.U32b();
+    r.Str(); r.Str();
+    r.U32b();
+    r.Ts();
+    r.U32b();
+    r.Str(); r.Str();
+    r.I32b();
+    r.Str();
+    r.U32b(); r.U32b();
+    r.F64();
+    r.U32b(); r.U32b();
+    r.Str();
+    r.F64(); r.F64();
+    r.U32b();
+    r.Need(8);
+    r.Str();
+    r.I32b(); r.I32b(); r.I32b();
+    r.Str(); r.Str(); r.Str();
+    for (int k = 0; k < 10; k++) r.Str();
+    for (int k = 0; k < 8; k++) r.F64();
+    r.I32b();
+    r.Str();
+    r.I32b();
+    r.Str(); r.Str();
+    r.I32b();
+    r.Str(); r.Str(); r.Str();
+    r.Need(44);
+    int mark = r.i;
+    try {
+      SkipGroups(r);
+      uint count = r.U32b();
+      if (count <= 10000) {
+        var found = new List<Peak>();
+        double sum = 0;
+        for (int i = 0; i < count; i++) {
+          Peak peak = ReadPeak(r);
+          if (!Plausible(peak)) throw new Exception("peak");
+          found.Add(peak);
+          sum += peak.Area;
+        }
+        if (count == 0 || AreasMatch(total, sum)) {
+          found.Sort((a, b) => a.Rt.CompareTo(b.Rt));
+          return found;
+        }
+      }
+    } catch { r.i = mark; }
+    return ScanPeaks(data, total);
+  }
+
+  static void ComponentAreas(byte[] data, out double? h2, out double? co, out double? co2, out double? ch4) {
+    h2 = null; co = null; co2 = null; ch4 = null;
+    List<Peak> peaks = ReadPeaks(data);
+    foreach (Peak peak in peaks) {
+      string name = peak.Name ?? "";
+      if (name.Length == 0 && peak.Rt >= 0.7 && peak.Rt <= 1.1 && peak.Area > 1000000) name = "Hydrogen";
+      if (name == "Hydrogen") { if (!h2.HasValue || peak.Area > h2.Value) h2 = peak.Area; }
+      else if (name == "Carbon Monoxide") { if (!co.HasValue || peak.Area > co.Value) co = peak.Area; }
+      else if (name == "Carbon Dioxide") { if (!co2.HasValue || peak.Area > co2.Value) co2 = peak.Area; }
+      else if (name == "Methane") { if (!ch4.HasValue || peak.Area > ch4.Value) ch4 = peak.Area; }
+    }
   }
 
   static double? PeakArea(byte[] data, string name) {
@@ -177,8 +358,8 @@ public static class Trend {
       case "Tags500-.Tag 14": return "Tag 14";
       case "Tags500-.Tag 11": return "Tag 11";
       case "Tags500-.Tag 16": return "Tag 16";
-      case "AIs-.Module5 Inp1": return "Flow 2";
-      case "AIs-.Module5 Inp2": return "inlet flow";
+      case "AIs-.Module5 Inp1": return "Inlet Brooks H2";
+      case "AIs-.Module5 Inp2": return "Inlet Brooks N2";
       case "AIs-.Module5 Inp3": return "Pressure feedback";
       case "AIs-.Module5 Inp4": return "Module 5 input 4";
       case "AIs-.Module5 Inp5": return "Module 5 input 5";
@@ -210,9 +391,7 @@ public static class Trend {
     if (n.IndexOf("Inlet", StringComparison.OrdinalIgnoreCase) >= 0) {
       s.Group = "inlet"; s.Unit = "SCCM"; return;
     }
-    if (n.IndexOf("Flow 2", StringComparison.OrdinalIgnoreCase) >= 0 ||
-        n.IndexOf("Outlet mass", StringComparison.OrdinalIgnoreCase) >= 0 ||
-        n.IndexOf("Outlet volumetric", StringComparison.OrdinalIgnoreCase) >= 0) {
+    if (n.IndexOf("ColePalmer Mass Flow", StringComparison.OrdinalIgnoreCase) >= 0) {
       s.Group = "flow"; s.Unit = "SLPM"; return;
     }
     if (n.IndexOf("Outlet meter pressure", StringComparison.OrdinalIgnoreCase) >= 0) {
@@ -240,7 +419,7 @@ public static class Trend {
 
   static double? Clean(string name, float value) {
     if (float.IsNaN(value) || float.IsInfinity(value)) return null;
-    if (name == "AIs-.Module5 Inp2" && (value < -20 || value > 5000)) return null;
+    if ((name == "AIs-.Module5 Inp1" || name == "AIs-.Module5 Inp2") && (value < -20 || value > 5000)) return null;
     return value;
   }
 
@@ -442,7 +621,7 @@ public static class Trend {
     return rows;
   }
 
-  public static string BuildJson() {
+  public static string BuildJson(string feedH2, string feedCo, string feedCo2, string feedCh4, string feedN2, string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b) {
     string svDir = SpecViewDir();
     string livePath = Path.Combine(svDir, "livelog.csv");
     string coleFolder = ColeDir();
@@ -524,8 +703,8 @@ public static class Trend {
       {"L1PV", "Reactor"},
       {"L1SP", "Reactor setpoint"},
       {"L1Out", "Reactor output"},
-      {"Flow1", "inlet flow"},
-      {"Flow2", "Flow 2"},
+      {"Flow1", "Inlet Brooks N2"},
+      {"Flow2", "Inlet Brooks H2"},
       {"PressFB", "Pressure feedback"},
       {"L4PV", "reactor pressure"},
       {"L4SP", "Pressure setpoint"},
@@ -536,7 +715,7 @@ public static class Trend {
       foreach (var kv in row.Values) {
         string dest;
         if (!map.TryGetValue(kv.Key, out dest)) continue;
-        if (dest == "inlet flow" && (kv.Value < -20 || kv.Value > 5000)) continue;
+        if ((dest == "Inlet Brooks N2" || dest == "Inlet Brooks H2") && (kv.Value < -20 || kv.Value > 5000)) continue;
         sample[dest] = kv.Value;
       }
       liveTail.Add(new KeyValuePair<long, Dictionary<string, double>>(row.T, sample));
@@ -576,8 +755,7 @@ public static class Trend {
     }
     if (coleT.Count > 0) {
       var defs = new[] {
-        new Series { Name = "Outlet volumetric flow", Y = sampleCole(coleV) },
-        new Series { Name = "Outlet mass flow", Y = sampleCole(coleM) }
+        new Series { Name = "Outlet ColePalmer Mass Flow", Y = sampleCole(coleM) }
       };
       foreach (var s in defs) { Classify(s); merged.Add(s); }
     }
@@ -598,12 +776,22 @@ public static class Trend {
           if (wall < times[0] - 3600 || wall > times[times.Count - 1] + 3600) continue;
           injections.Add(wall);
           injNo.Add(RunNo(Path.GetFileName(f)));
-          injCo.Add(PeakArea(rst, "Carbon Monoxide"));
-          injCo2.Add(PeakArea(rst, "Carbon Dioxide"));
-          injCh4.Add(PeakArea(rst, "Methane"));
+          double? h2Area, coArea, co2Area, ch4Area;
+          ComponentAreas(rst, out h2Area, out coArea, out co2Area, out ch4Area);
+          injCo.Add(coArea);
+          injCo2.Add(co2Area);
+          injCh4.Add(ch4Area);
         } catch { }
       }
     }
+
+    var knots = ReadMixKnots(gcFolder, null, null, NumText(com), NumText(cob), NumText(co2m), NumText(co2b), NumText(ch4m), NumText(ch4b));
+    if (knots.Count == 0) {
+      double h2 = FeedPct(feedH2), co = FeedPct(feedCo), co2 = FeedPct(feedCo2), ch4 = FeedPct(feedCh4), n2 = FeedPct(feedN2);
+      if (h2 + co + co2 + ch4 + n2 > 0)
+        knots.Add(new MixPoint { T = times[0], H2 = h2, Co = co, Co2 = co2, Ch4 = ch4 });
+    }
+    ScaleBrooks(merged, times, knots);
 
     long origin = times[0];
     var sb = new StringBuilder(times.Count * merged.Count * 4);
@@ -681,6 +869,13 @@ public static class Trend {
     return s;
   }
 
+  static string JsonCount(int index, string[] row) {
+    if (index < 0 || row == null || index >= row.Length || string.IsNullOrEmpty(row[index])) return "null";
+    double v;
+    if (!double.TryParse(row[index], NumberStyles.Float, CultureInfo.InvariantCulture, out v)) return "null";
+    return v.ToString("0", CultureInfo.InvariantCulture);
+  }
+
   static string Num2(double? v) {
     if (!v.HasValue) return "";
     if (Math.Abs(v.Value) < 0.005) return "0.00";
@@ -688,16 +883,23 @@ public static class Trend {
   }
 
   static string Mol(double? area, double? slope, double? intercept) {
-    if (!area.HasValue || !slope.HasValue || slope.Value == 0) return "";
-    double b = intercept.HasValue ? intercept.Value : 0;
-    return ((area.Value - b) / slope.Value).ToString("0.###", CultureInfo.InvariantCulture);
+    double? v = MolNum(area, slope, intercept);
+    if (!v.HasValue) return "";
+    return v.Value.ToString("0.###", CultureInfo.InvariantCulture);
   }
 
-  // Nearest SpecView sample. Blank beyond 30 seconds. Inlet flow is blank when it is negative or 9000 or higher.
-  static void BedAt(List<BedSample> bed, long t, out double? temp, out double? press, out double? inlet) {
+  static double? MolNum(double? area, double? slope, double? intercept) {
+    if (!area.HasValue || !slope.HasValue || slope.Value == 0) return null;
+    double b = intercept.HasValue ? intercept.Value : 0;
+    return (area.Value - b) / slope.Value;
+  }
+
+  // Nearest SpecView sample. Blank beyond 30 seconds. A Brooks reading below 0 or at 9000 or higher is already blank.
+  static void BedAt(List<BedSample> bed, long t, out double? temp, out double? press, out double? inlet, out double? inletH2) {
     temp = null;
     press = null;
     inlet = null;
+    inletH2 = null;
     long bestGap = long.MaxValue;
     long bestT = 0;
     bool have = false;
@@ -709,11 +911,11 @@ public static class Trend {
         temp = bed[j].Temp;
         press = bed[j].Press;
         inlet = bed[j].Inlet;
+        inletH2 = bed[j].InletH2;
         have = true;
       }
     }
-    if (!have || bestGap > 30) { temp = null; press = null; inlet = null; }
-    else if (inlet.HasValue && (inlet.Value >= 9000 || inlet.Value < 0)) inlet = null;
+    if (!have || bestGap > 30) { temp = null; press = null; inlet = null; inletH2 = null; }
   }
 
   class BedSample {
@@ -721,12 +923,172 @@ public static class Trend {
     public double? Temp;
     public double? Press;
     public double? Inlet;
+    public double? InletH2;
+  }
+
+  class MixPoint {
+    public long T;
+    public double H2, Co, Co2, Ch4;
+  }
+
+  static List<MixPoint> ReadMixKnots(string gcFolder, double? mH2, double? bH2, double? mCo, double? bCo, double? mCo2, double? bCo2, double? mCh4, double? bCh4) {
+    var knots = new List<MixPoint>();
+    if (!Directory.Exists(gcFolder)) return knots;
+    var files = new List<string>(Directory.GetFiles(gcFolder, "datafile_*.rst"));
+    files.Sort((a, b) => RunNo(Path.GetFileName(a)).CompareTo(RunNo(Path.GetFileName(b))));
+    foreach (string f in files) {
+      FileInfo info = new FileInfo(f);
+      if (info.Length < 1000) continue;
+      try {
+        byte[] rst = ReadShare(f);
+        long wall = (long)Acquired(rst) - EstOffset;
+        double? h2Area, coArea, co2Area, ch4Area;
+        ComponentAreas(rst, out h2Area, out coArea, out co2Area, out ch4Area);
+        double? h2 = MolNum(h2Area, mH2, bH2);
+        double? co = MolNum(coArea, mCo, bCo);
+        double? co2 = MolNum(co2Area, mCo2, bCo2);
+        double? ch4 = MolNum(ch4Area, mCh4, bCh4);
+        if (!h2.HasValue && !co.HasValue && !co2.HasValue && !ch4.HasValue) continue;
+        knots.Add(new MixPoint {
+          T = wall,
+          H2 = h2.HasValue && h2.Value > 0 ? h2.Value : 0,
+          Co = co.HasValue && co.Value > 0 ? co.Value : 0,
+          Co2 = co2.HasValue && co2.Value > 0 ? co2.Value : 0,
+          Ch4 = ch4.HasValue && ch4.Value > 0 ? ch4.Value : 0
+        });
+      } catch { }
+    }
+    return knots;
+  }
+
+  static void CompositionAt(List<MixPoint> knots, long t, out double h2, out double co, out double co2, out double ch4) {
+    h2 = co = co2 = ch4 = 0;
+    if (knots == null || knots.Count == 0) return;
+    if (t <= knots[0].T || knots.Count == 1) {
+      h2 = knots[0].H2; co = knots[0].Co; co2 = knots[0].Co2; ch4 = knots[0].Ch4;
+      return;
+    }
+    int last = knots.Count - 1;
+    if (t >= knots[last].T) {
+      h2 = knots[last].H2; co = knots[last].Co; co2 = knots[last].Co2; ch4 = knots[last].Ch4;
+      return;
+    }
+    int lo = 0, hi = last;
+    while (hi - lo > 1) {
+      int mid = (lo + hi) / 2;
+      if (knots[mid].T <= t) lo = mid;
+      else hi = mid;
+    }
+    double span = knots[hi].T - knots[lo].T;
+    double u = span <= 0 ? 1 : (double)(t - knots[lo].T) / span;
+    u = u * u * (3.0 - 2.0 * u);
+    h2 = knots[lo].H2 + (knots[hi].H2 - knots[lo].H2) * u;
+    co = knots[lo].Co + (knots[hi].Co - knots[lo].Co) * u;
+    co2 = knots[lo].Co2 + (knots[hi].Co2 - knots[lo].Co2) * u;
+    ch4 = knots[lo].Ch4 + (knots[hi].Ch4 - knots[lo].Ch4) * u;
+  }
+
+  // Brooks mixture factor. Percent short of 100 is nitrogen.
+  // K = 100 / (H2/fH2 + CO/fCo + CO2/fCo2 + CH4/fCh4 + N2/fN2).
+  static double MeterK(double h2, double co, double co2, double ch4, double fH2, double fCo, double fCo2, double fCh4, double fN2) {
+    if (h2 < 0) h2 = 0;
+    if (co < 0) co = 0;
+    if (co2 < 0) co2 = 0;
+    if (ch4 < 0) ch4 = 0;
+    double sum = h2 + co + co2 + ch4;
+    double n2;
+    if (sum <= 0) return 1;
+    if (sum > 100.0) {
+      double s = 100.0 / sum;
+      h2 *= s; co *= s; co2 *= s; ch4 *= s;
+      n2 = 0;
+    } else n2 = 100.0 - sum;
+    double den = 0;
+    if (h2 > 0) den += h2 / fH2;
+    if (co > 0) den += co / fCo;
+    if (co2 > 0) den += co2 / fCo2;
+    if (ch4 > 0) den += ch4 / fCh4;
+    if (n2 > 0) den += n2 / fN2;
+    if (den <= 0) return 1;
+    return 100.0 / den;
+  }
+
+  static double NitrogenMeterK(double h2, double co, double co2, double ch4) {
+    return MeterK(h2, co, co2, ch4, 1.008, 0.995, 0.773, 0.763, 1.000);
+  }
+
+  static double HydrogenMeterK(double h2, double co, double co2, double ch4) {
+    return MeterK(h2, co, co2, ch4, 1.000, 0.987, 0.767, 0.757, 0.992);
+  }
+
+  static double? ScaleMeter(double? raw, long t, List<MixPoint> knots, bool hydrogen) {
+    if (!raw.HasValue) return null;
+    double h2, co, co2, ch4;
+    CompositionAt(knots, t, out h2, out co, out co2, out ch4);
+    double k = hydrogen ? HydrogenMeterK(h2, co, co2, ch4) : NitrogenMeterK(h2, co, co2, ch4);
+    return raw.Value * k;
+  }
+
+  static void ScaleBrooks(List<Series> series, List<long> times, List<MixPoint> knots) {
+    foreach (var ser in series) {
+      bool hydrogen;
+      if (Named(ser.Name, "Inlet Brooks H2")) hydrogen = true;
+      else if (Named(ser.Name, "Inlet Brooks N2")) hydrogen = false;
+      else continue;
+      int n = ser.Y.Count < times.Count ? ser.Y.Count : times.Count;
+      for (int i = 0; i < n; i++) ser.Y[i] = ScaleMeter(ser.Y[i], times[i], knots, hydrogen);
+    }
   }
 
   static double FeedPct(string s) {
     double v;
     if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v)) return 0;
     return v;
+  }
+
+  // Mixture K for one Brooks plate. Actual SCCM = meter reading × K.
+  // K = 100 / (H2/fH2 + CO/fCo + CO2/fCo2 + CH4/fCh4 + N2/fN2).
+  // A feed that does not add to 100 keeps K at 1.
+  static double MixtureK(string h2s, string cos, string co2s, string ch4s, string n2s, double fH2, double fCo, double fCo2, double fCh4, double fN2) {
+    double h2 = FeedPct(h2s), co = FeedPct(cos), co2 = FeedPct(co2s), ch4 = FeedPct(ch4s), n2 = FeedPct(n2s);
+    double total = h2 + co + co2 + ch4 + n2;
+    if (total > 0.99 && total < 1.01) {
+      h2 *= 100; co *= 100; co2 *= 100; ch4 *= 100; n2 *= 100;
+      total *= 100;
+    }
+    if (Math.Abs(total - 100.0) > 0.5) return 1;
+    double den = 0;
+    if (h2 > 0) den += h2 / fH2;
+    if (co > 0) den += co / fCo;
+    if (co2 > 0) den += co2 / fCo2;
+    if (ch4 > 0) den += ch4 / fCh4;
+    if (n2 > 0) den += n2 / fN2;
+    if (den <= 0) return 1;
+    return 100.0 / den;
+  }
+
+  static double NitrogenMeterK(string h2s, string cos, string co2s, string ch4s, string n2s) {
+    return MixtureK(h2s, cos, co2s, ch4s, n2s, 1.008, 0.995, 0.773, 0.763, 1.000);
+  }
+
+  static double HydrogenMeterK(string h2s, string cos, string co2s, string ch4s, string n2s) {
+    return MixtureK(h2s, cos, co2s, ch4s, n2s, 1.000, 0.987, 0.767, 0.757, 0.992);
+  }
+
+  static bool Named(string seriesName, string meter) {
+    return seriesName == meter || seriesName.StartsWith(meter + " /", StringComparison.Ordinal);
+  }
+
+  static void ScaleSeries(Series ser, double k) {
+    if (k == 1) return;
+    for (int i = 0; i < ser.Y.Count; i++) {
+      if (ser.Y[i].HasValue) ser.Y[i] = ser.Y[i].Value * k;
+    }
+  }
+
+  static double? AdjustedReading(double? raw, double k) {
+    if (!raw.HasValue || raw.Value < 0 || raw.Value >= 9000) return null;
+    return raw.Value * k;
   }
 
   static double MolValue(string cell, ref bool any) {
@@ -737,9 +1099,10 @@ public static class Trend {
   }
 
   // SpecView stamps are already lab wall clock. TotalChrom acquisition is real UTC.
-  // Feed percents are CO, CO2, and CH4 on the calibration sheet. Inlet K is 1.
-  static List<string[]> TableRows(string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b, string feedCo, string feedCo2, string feedCh4, out List<string> head) {
-    double? mH2 = NumText(h2m), bH2 = NumText(h2b);
+  // Feed percents are CO, CO2, and CH4 on the calibration sheet.
+  // Brooks SCCM stored here is already the meter reading times that plate's K.
+  static List<string[]> TableRows(string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b, string feedH2, string feedCo, string feedCo2, string feedCh4, string feedN2, out List<string> head) {
+    double? mH2 = null, bH2 = null;
     double yFeed = (FeedPct(feedCo) + FeedPct(feedCo2) + FeedPct(feedCh4)) / 100.0;
     double? mCo = NumText(com), bCo = NumText(cob);
     double? mCo2 = NumText(co2m), bCo2 = NumText(co2b);
@@ -749,24 +1112,27 @@ public static class Trend {
     string livePath = Path.Combine(svDir, "livelog.csv");
     string coleFolder = ColeDir();
     string gcFolder = GcDir();
+    var knots = ReadMixKnots(gcFolder, mH2, bH2, mCo, bCo, mCo2, bCo2, mCh4, bCh4);
 
     var bed = new List<BedSample>();
     foreach (var sample in ReadAllSpecViewLogs(svDir, false)) {
-      double? temp = null, press = null, inlet = null;
+      double? temp = null, press = null, inlet = null, inletH2 = null;
       double? v;
       bool any = false;
       if (sample.Values.TryGetValue("Loop1.Process Value", out v) && v.HasValue) { temp = v; any = true; }
       if (sample.Values.TryGetValue("Loop4.Process Value", out v) && v.HasValue) { press = v; any = true; }
-      if (sample.Values.TryGetValue("AIs-.Module5 Inp2", out v) && v.HasValue) { inlet = v; any = true; }
-      if (any) bed.Add(new BedSample { T = sample.T, Temp = temp, Press = press, Inlet = inlet });
+      if (sample.Values.TryGetValue("AIs-.Module5 Inp2", out v)) { inlet = AdjustedReading(v, 1); any = any || inlet.HasValue; }
+      if (sample.Values.TryGetValue("AIs-.Module5 Inp1", out v)) { inletH2 = AdjustedReading(v, 1); any = any || inletH2.HasValue; }
+      if (any) bed.Add(new BedSample { T = sample.T, Temp = temp, Press = press, Inlet = inlet, InletH2 = inletH2 });
     }
     foreach (var row in ReadLiveTail(livePath, bed.Count > 0 ? bed[bed.Count - 1].T : 0)) {
-      double? temp = null, press = null, inlet = null;
+      double? temp = null, press = null, inlet = null, inletH2 = null;
       double dv;
       if (row.Values.TryGetValue("L1PV", out dv)) temp = dv;
       if (row.Values.TryGetValue("L4PV", out dv)) press = dv;
-      if (row.Values.TryGetValue("Flow1", out dv)) inlet = dv;
-      bed.Add(new BedSample { T = row.T, Temp = temp, Press = press, Inlet = inlet });
+      if (row.Values.TryGetValue("Flow1", out dv)) inlet = AdjustedReading(dv, 1);
+      if (row.Values.TryGetValue("Flow2", out dv)) inletH2 = AdjustedReading(dv, 1);
+      bed.Add(new BedSample { T = row.T, Temp = temp, Press = press, Inlet = inlet, InletH2 = inletH2 });
     }
 
     var coleT = new List<long>();
@@ -790,10 +1156,9 @@ public static class Trend {
           acq = Acquired(rst);
         } catch { continue; }
         long wall = (long)acq - EstOffset;
-        double? h2 = PeakAreaBest(rst, "Hydrogen");
-        double? co = PeakAreaBest(rst, "Carbon Monoxide");
-        double? co2 = PeakAreaBest(rst, "Carbon Dioxide");
-        double? ch4 = PeakAreaBest(rst, "Methane");
+        double? h2 = null, co = null, co2 = null, ch4 = null;
+        try { ComponentAreas(rst, out h2, out co, out co2, out ch4); }
+        catch { continue; }
 
         int nCole = 0;
         var winP = new List<double>();
@@ -814,19 +1179,24 @@ public static class Trend {
           mCell = Num2(Median(winM));
         }
 
-        double? temp, press, inlet;
-        BedAt(bed, wall, out temp, out press, out inlet);
+        double? temp, press, inlet, inletH2;
+        BedAt(bed, wall, out temp, out press, out inlet, out inletH2);
+        inlet = ScaleMeter(inlet, wall, knots, false);
+        inletH2 = ScaleMeter(inletH2, wall, knots, true);
 
         // 1 L from the reactor outlet to the GC detector. Transit time uses the volumetric flow written on this row.
         string deadCell = "", transitCell = "", leftCell = "";
-        string tempExit = "", pressExit = "", inletExit = "";
+        string tempExit = "", pressExit = "", inletExit = "", inletH2Exit = "";
         double qShown;
         if (double.TryParse(vCell, NumberStyles.Float, CultureInfo.InvariantCulture, out qShown) && qShown > 0) {
           double transitMin = 1.0 / qShown;
           long transitSec = (long)Math.Round(transitMin * 60.0, MidpointRounding.AwayFromZero);
           long left = wall - transitSec;
-          double? tempX, pressX, inletX;
-          BedAt(bed, left, out tempX, out pressX, out inletX);
+          double? tempX, pressX, inletX, inletH2X;
+          BedAt(bed, left, out tempX, out pressX, out inletX, out inletH2X);
+          inletX = ScaleMeter(inletX, left, knots, false);
+          inletH2X = ScaleMeter(inletH2X, left, knots, true);
+          inletH2Exit = Num2(inletH2X);
           deadCell = "1";
           transitCell = transitMin.ToString("0.000", CultureInfo.InvariantCulture);
           leftCell = Epoch.AddSeconds(left).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
@@ -865,7 +1235,8 @@ public static class Trend {
           Num2(temp), Num2(press), Num2(inlet),
           deadCell, transitCell, leftCell, tempExit, pressExit, inletExit,
           molH2, molCo, molCo2, molCh4,
-          carbonOut, xCell
+          carbonOut, xCell,
+          Num2(inletH2), inletH2Exit
         });
       }
     }
@@ -876,9 +1247,9 @@ public static class Trend {
       "Product gas meter pressure (psia)", "Product gas meter temperature (°C)",
       "Product gas volumetric flow (LPM)", "Product gas mass flow (SLPM, N2)",
       "Product gas meter samples (count)",
-      "Reactor (°C)", "reactor pressure (psi)", "inlet flow (SCCM)",
+      "Reactor (°C)", "reactor pressure (psi)", "Inlet Brooks N2 (SCCM)",
       "Dead volume (L)", "Transit time (min)", "Gas left reactor [EST]",
-      "Reactor at exit (°C)", "reactor pressure at exit (psi)", "inlet flow at exit (SCCM)"
+      "Reactor at exit (°C)", "reactor pressure at exit (psi)", "Adjusted inlet mass flow (SCCM)"
     };
     head.Add(mH2.HasValue ? "H2 (mol%)" : "H2 area (counts)");
     head.Add(mCo.HasValue ? "CO (mol%)" : "CO area (counts)");
@@ -886,13 +1257,15 @@ public static class Trend {
     head.Add(mCh4.HasValue ? "CH4 (mol%)" : "CH4 area (counts)");
     head.Add("Carbon out (mol%)");
     head.Add("Carbon conversion (%)");
+    head.Add("Inlet Brooks H2 (SCCM)");
+    head.Add("Inlet Brooks H2 at exit (SCCM)");
     return rows;
   }
 
-  public static string BuildTable(string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b, string feedCo, string feedCo2, string feedCh4) {
+  public static string BuildTable(string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b, string feedH2, string feedCo, string feedCo2, string feedCh4, string feedN2) {
     List<string> head;
-    var rows = TableRows(h2m, h2b, com, cob, co2m, co2b, ch4m, ch4b, feedCo, feedCo2, feedCh4, out head);
-    return FormatTable(rows, head, NumText(h2m).HasValue, NumText(com).HasValue, NumText(co2m).HasValue, NumText(ch4m).HasValue);
+    var rows = TableRows(h2m, h2b, com, cob, co2m, co2b, ch4m, ch4b, feedH2, feedCo, feedCo2, feedCh4, feedN2, out head);
+    return FormatTable(rows, head, false, NumText(com).HasValue, NumText(co2m).HasValue, NumText(ch4m).HasValue);
   }
 
   static string FormatTable(List<string[]> rows, List<string> head, bool hasH2, bool hasCo, bool hasCo2, bool hasCh4) {
@@ -917,22 +1290,28 @@ public static class Trend {
     return sb.ToString();
   }
 
-  public static string BuildPoints(string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b, string feedCo, string feedCo2, string feedCh4) {
+  public static string BuildPoints(string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b, string feedH2, string feedCo, string feedCo2, string feedCh4, string feedN2) {
     List<string> head;
-    var rows = TableRows(h2m, h2b, com, cob, co2m, co2b, ch4m, ch4b, feedCo, feedCo2, feedCh4, out head);
+    var rows = TableRows(h2m, h2b, com, cob, co2m, co2b, ch4m, ch4b, feedH2, feedCo, feedCo2, feedCh4, feedN2, out head);
     int iWhen = head.IndexOf("Injection Time [EST]");
     int iFile = head.IndexOf("file");
     int iTemp = head.IndexOf("Reactor at exit (°C)");
     int iPress = head.IndexOf("reactor pressure at exit (psi)");
-    int iFeed = head.IndexOf("inlet flow at exit (SCCM)");
+    int iFeed = head.IndexOf("Adjusted inlet mass flow (SCCM)");
     int iH2 = head.IndexOf("H2 (mol%)");
     int iCo = head.IndexOf("CO (mol%)");
     int iCo2 = head.IndexOf("CO2 (mol%)");
     int iCh4 = head.IndexOf("CH4 (mol%)");
+    int iAreaH2 = head.IndexOf("h2_area (counts)");
+    int iAreaCo = head.IndexOf("co_area (counts)");
+    int iAreaCo2 = head.IndexOf("co2_area (counts)");
+    int iAreaCh4 = head.IndexOf("ch4_area (counts)");
     int iX = head.IndexOf("Carbon conversion (%)");
     int iMass = head.IndexOf("Product gas mass flow (SLPM, N2)");
     int iCarbon = head.IndexOf("Carbon out (mol%)");
-    int iInletNow = head.IndexOf("inlet flow (SCCM)");
+    int iInletNow = head.IndexOf("Inlet Brooks N2 (SCCM)");
+    int iFeedH2 = head.IndexOf("Inlet Brooks H2 at exit (SCCM)");
+    int iH2Now = head.IndexOf("Inlet Brooks H2 (SCCM)");
     double yFeed = (FeedPct(feedCo) + FeedPct(feedCo2) + FeedPct(feedCh4)) / 100.0;
     var sb = new StringBuilder();
     sb.Append('[');
@@ -943,6 +1322,8 @@ public static class Trend {
       first = false;
       string inletCell = iFeed >= 0 ? row[iFeed] : "";
       if (string.IsNullOrEmpty(inletCell) && iInletNow >= 0) inletCell = row[iInletNow];
+      string h2Cell = iFeedH2 >= 0 ? row[iFeedH2] : "";
+      if (string.IsNullOrEmpty(h2Cell) && iH2Now >= 0) h2Cell = row[iH2Now];
       string cin = "null";
       string cout = "null";
       double fInSccm, fOut, yCarbon;
@@ -957,12 +1338,17 @@ public static class Trend {
       sb.Append(",\"file\":\"").Append(row[iFile]).Append("\"");
       sb.Append(",\"temp\":").Append(iTemp < 0 || string.IsNullOrEmpty(row[iTemp]) ? "null" : row[iTemp]);
       sb.Append(",\"press\":").Append(iPress < 0 || string.IsNullOrEmpty(row[iPress]) ? "null" : row[iPress]);
-      sb.Append(",\"feed\":").Append(iFeed < 0 || string.IsNullOrEmpty(row[iFeed]) ? "null" : row[iFeed]);
+      sb.Append(",\"feed\":").Append(string.IsNullOrEmpty(inletCell) ? "null" : inletCell);
+      sb.Append(",\"feedH2\":").Append(string.IsNullOrEmpty(h2Cell) ? "null" : h2Cell);
       sb.Append(",\"x\":").Append(iX < 0 || string.IsNullOrEmpty(row[iX]) ? "null" : row[iX]);
       sb.Append(",\"h2\":").Append(iH2 < 0 || string.IsNullOrEmpty(row[iH2]) ? "null" : row[iH2]);
       sb.Append(",\"co\":").Append(iCo < 0 || string.IsNullOrEmpty(row[iCo]) ? "null" : row[iCo]);
       sb.Append(",\"co2\":").Append(iCo2 < 0 || string.IsNullOrEmpty(row[iCo2]) ? "null" : row[iCo2]);
       sb.Append(",\"ch4\":").Append(iCh4 < 0 || string.IsNullOrEmpty(row[iCh4]) ? "null" : row[iCh4]);
+      sb.Append(",\"h2Area\":").Append(JsonCount(iAreaH2, row));
+      sb.Append(",\"coArea\":").Append(JsonCount(iAreaCo, row));
+      sb.Append(",\"co2Area\":").Append(JsonCount(iAreaCo2, row));
+      sb.Append(",\"ch4Area\":").Append(JsonCount(iAreaCh4, row));
       sb.Append(",\"cin\":").Append(cin);
       sb.Append(",\"cout\":").Append(cout);
       sb.Append('}');

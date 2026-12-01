@@ -47,4 +47,8 @@ Injections to hide
 
 Leave plotted: 021 on, except 023, 028, and 044. 021 left the reactor at 14:25, after pressure had held near 712 psi and the 1 L line had flushed the 14:15 slug. 031 (66% at 282°C) stays. The meter held 0.11 SLPM for the whole transit and the bed was steady. 024 and 025 stay blank. SpecView has no exit sample there, which is the step up to 500 sccm.
 
-The four calibrated gases sum to 56–60% on every injection after hydrogen appears, including the last ones. That gap is in the level of every conversion. It is not a reason to hide a single injection. On 006, 024, 025, 039, 041, 044, 045, and 051 the CO area and the CH4 area are the same integer, so the CO-versus-CH4 split on those eight is not usable. The carbon total barely moves.
+Hydrogen is the unnamed peak near 0.8 min on the simulated-gas shots, and it is listed as peak area. It is not turned into a percent. The matching CO and CH4 integers on 006, 024, 025, 039, 041, 044, 045, and 051 were the old reader hitting one number twice.
+
+Where the slopes that were typed before this reprocess came from is set aside. Come back to that later.
+
+Calibration curve in use. Ordinary least squares, area = m × gas% + b, for CO, CO2, and CH4. Hydrogen is not on the line. The simulated gas mixture (the plant gas: 26% H2, 64.93% CO, 7.95% CO2, 1.12% CH4) is datafile_006. Files 001–005 are that same mixture while the line was still filling, and they are not on the line. Syngas 2:1 (66.67% H2, 33.33% CO, the tank fed to the reactor this run) is datafile_008, datafile_009, and datafile_010. datafile_007 is the first shot of that tank and sits high, so it is not on the line. CO y = 183,785x + 613,701. CO2 y = 230,840x + 2,399. CH4 y = 139,421x + 6,787.
