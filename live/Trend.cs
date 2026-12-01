@@ -8,6 +8,26 @@ public static class Trend {
   static readonly DateTime Epoch = new DateTime(1970, 1, 1);
   const long EstOffset = 5 * 3600;
 
+  // SpecView and Cole-Parmer stamps are lab wall clock. The run is the local
+  // calendar day. Files from an earlier day stay in the folder and are skipped.
+  static long WallSeconds(DateTime wall) {
+    var plain = new DateTime(wall.Year, wall.Month, wall.Day, wall.Hour, wall.Minute, wall.Second);
+    return (long)(plain - Epoch).TotalSeconds;
+  }
+
+  static long RunFloor() {
+    return WallSeconds(DateTime.Today);
+  }
+
+  static bool InRun(long t) {
+    return t >= RunFloor();
+  }
+
+  static string EmptyTrend() {
+    string day = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    return "{\"start\":\"" + day + "T00:00:00\",\"updated\":\"" + day + "T00:00:00\",\"samples\":0,\"coleSamples\":0,\"times\":[0],\"injections\":[],\"series\":[]}";
+  }
+
   static string LabRoot() {
     string env = Environment.GetEnvironmentVariable("LABDROP");
     if (!string.IsNullOrEmpty(env)) return env;
@@ -359,7 +379,9 @@ public static class Trend {
       case "Tags500-.Tag 11": return "Tag 11";
       case "Tags500-.Tag 16": return "Tag 16";
       case "AIs-.Module5 Inp1": return "Inlet Brooks H2";
+      case "Variables-.Variable 35": return "Inlet Brooks H2 setpoint";
       case "AIs-.Module5 Inp2": return "Inlet Brooks N2";
+      case "Variables-.Variable 41": return "Inlet Brooks N2 setpoint";
       case "AIs-.Module5 Inp3": return "Pressure feedback";
       case "AIs-.Module5 Inp4": return "Module 5 input 4";
       case "AIs-.Module5 Inp5": return "Module 5 input 5";
@@ -375,7 +397,8 @@ public static class Trend {
     string n = s.Name;
     s.Dashed = n.IndexOf("setpoint", StringComparison.OrdinalIgnoreCase) >= 0;
     if (n.IndexOf("setpoint", StringComparison.OrdinalIgnoreCase) >= 0) {
-      if (n.IndexOf("ressure", StringComparison.OrdinalIgnoreCase) >= 0) { s.Group = "pressure"; s.Unit = ""; }
+      if (n.IndexOf("Inlet", StringComparison.OrdinalIgnoreCase) >= 0) { s.Group = "inlet"; s.Unit = "SCCM"; }
+      else if (n.IndexOf("ressure", StringComparison.OrdinalIgnoreCase) >= 0) { s.Group = "pressure"; s.Unit = ""; }
       else { s.Group = "temp"; s.Unit = "°C"; }
       return;
     }
@@ -484,11 +507,13 @@ public static class Trend {
   static List<SvSample> ReadAllSpecViewLogs(string dir, bool clean) {
     var all = new List<SvSample>();
     int ord = 0;
+    long floor = RunFloor();
     foreach (string f in SpecViewLogs(dir)) {
       try {
         var part = ReadSpecViewLog(ReadShare(f), clean, ord);
+        part.RemoveAll(s => s.T < floor);
         ord += part.Count + 1;
-        all.AddRange(part);
+        if (part.Count > 0) all.AddRange(part);
       } catch { }
     }
     all.Sort((a, b) => {
@@ -560,11 +585,13 @@ public static class Trend {
         if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out cv)) continue;
         if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out vv)) continue;
         if (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out mv)) continue;
+        long sec = (long)(t0.Value - Epoch).TotalSeconds + seq;
+        seq++;
+        if (!InRun(sec)) continue;
         pts.Add(new ColePoint {
-          T = (long)(t0.Value - Epoch).TotalSeconds + seq,
+          T = sec,
           P = pv, C = cv, V = vv, M = mv
         });
-        seq++;
       }
     }
     pts.Sort((a, b) => a.T.CompareTo(b.T));
@@ -578,13 +605,15 @@ public static class Trend {
   static List<TimedValues> ReadLiveTail(string path, long lastTs) {
     var rows = new List<TimedValues>();
     if (!File.Exists(path)) return rows;
+    // An untouched log from an earlier day keeps its original write time.
+    DateTime wrote = File.GetLastWriteTime(path);
+    if (wrote < DateTime.Today) return rows;
     DateTime day;
     long cursor;
     if (lastTs > 0) {
       day = Epoch.AddSeconds(lastTs);
       cursor = lastTs;
     } else {
-      DateTime wrote = File.GetLastWriteTime(path);
       day = new DateTime(wrote.Year, wrote.Month, wrote.Day);
       cursor = long.MinValue;
     }
@@ -614,11 +643,53 @@ public static class Trend {
         if (!double.TryParse(parts[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out dv)) continue;
         sample[parts[i]] = dv;
       }
+      if (!InRun(sec)) continue;
       rows.Add(new TimedValues { T = sec, Values = sample });
       cursor = sec;
       day = wall;
     }
+    if (rows.Count == 0) return rows;
+    // The last line of a live file matches when it was written. A previous
+    // run copied today, or still sitting in the same file, does not.
+    long wroteSec = WallSeconds(wrote);
+    long last = rows[rows.Count - 1].T;
+    if (last > wroteSec + 180 || wroteSec - last > 30 * 60) return new List<TimedValues>();
     return rows;
+  }
+
+  static string LiveChannel(string key) {
+    switch (key) {
+      case "L1PV": return "Loop1.Process Value";
+      case "L1SP": return "Loop1.Working SetPoint";
+      case "L1Out": return "Loop1.Output";
+      case "Flow1": return "AIs-.Module5 Inp2";
+      case "Var41": return "Variables-.Variable 41";
+      case "Flow2": return "AIs-.Module5 Inp1";
+      case "Var35": return "Variables-.Variable 35";
+      case "PressFB": return "AIs-.Module5 Inp3";
+      case "L4PV": return "Loop4.Process Value";
+      case "L4SP": return "Loop4.Working SetPoint";
+      case "L4Out": return "Loop4.Output";
+      default: return null;
+    }
+  }
+
+  // Used when today's *.LOG has not been flushed yet and the live tail is the only file.
+  static List<SvSample> SamplesFromLiveTail(string path) {
+    var samples = new List<SvSample>();
+    int ord = 0;
+    foreach (var row in ReadLiveTail(path, 0)) {
+      var sample = new SvSample();
+      sample.T = row.T;
+      sample.Ord = ord++;
+      foreach (var kv in row.Values) {
+        string name = LiveChannel(kv.Key);
+        if (name == null) continue;
+        sample.Values[name] = kv.Value;
+      }
+      if (sample.Values.Count > 0) samples.Add(sample);
+    }
+    return samples;
   }
 
   public static string BuildJson(string feedH2, string feedCo, string feedCo2, string feedCh4, string feedN2, string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b) {
@@ -628,7 +699,8 @@ public static class Trend {
     string gcFolder = GcDir();
 
     var samples = ReadAllSpecViewLogs(svDir, true);
-    if (samples.Count == 0) throw new Exception("no specview samples");
+    if (samples.Count == 0) samples = SamplesFromLiveTail(livePath);
+    if (samples.Count == 0) return EmptyTrend();
 
     var times = new List<long>();
     var names = new List<string>();
@@ -658,6 +730,11 @@ public static class Trend {
         n++;
         if (!lo.HasValue || v.Value < lo.Value) lo = v.Value;
         if (!hi.HasValue || v.Value > hi.Value) hi = v.Value;
+      }
+      // A Brooks setpoint can sit still for the whole run. Keep it anyway.
+      if (kv.Key == "Variables-.Variable 35" || kv.Key == "Variables-.Variable 41") {
+        if (n > 0) keep.Add(kv.Key);
+        continue;
       }
       if (n > 10 && hi.HasValue && lo.HasValue && (hi.Value - lo.Value) > 0.2) keep.Add(kv.Key);
     }
@@ -704,7 +781,9 @@ public static class Trend {
       {"L1SP", "Reactor setpoint"},
       {"L1Out", "Reactor output"},
       {"Flow1", "Inlet Brooks N2"},
+      {"Var41", "Inlet Brooks N2 setpoint"},
       {"Flow2", "Inlet Brooks H2"},
+      {"Var35", "Inlet Brooks H2 setpoint"},
       {"PressFB", "Pressure feedback"},
       {"L4PV", "reactor pressure"},
       {"L4SP", "Pressure setpoint"},
@@ -715,7 +794,7 @@ public static class Trend {
       foreach (var kv in row.Values) {
         string dest;
         if (!map.TryGetValue(kv.Key, out dest)) continue;
-        if ((dest == "Inlet Brooks N2" || dest == "Inlet Brooks H2") && (kv.Value < -20 || kv.Value > 5000)) continue;
+        if ((dest == "Inlet Brooks N2" || dest == "Inlet Brooks H2" || dest == "Inlet Brooks N2 setpoint" || dest == "Inlet Brooks H2 setpoint") && (kv.Value < -20 || kv.Value > 5000)) continue;
         sample[dest] = kv.Value;
       }
       liveTail.Add(new KeyValuePair<long, Dictionary<string, double>>(row.T, sample));
@@ -737,6 +816,24 @@ public static class Trend {
       }
       series[i].Name = name;
       merged.Add(series[i]);
+    }
+
+    // livelog can carry a setpoint before that channel is in a *.LOG file.
+    foreach (string dest in new[] { "Inlet Brooks N2 setpoint", "Inlet Brooks H2 setpoint" }) {
+      bool found = false;
+      foreach (var ser in merged) {
+        if (ser.Name == dest || ser.Name.StartsWith(dest + " /", StringComparison.Ordinal)) { found = true; break; }
+      }
+      if (found) continue;
+      bool any = false;
+      foreach (var tail in liveTail) if (tail.Value.ContainsKey(dest)) { any = true; break; }
+      if (!any) continue;
+      var extra = new Series();
+      extra.Name = dest;
+      extra.Y = new List<double?>();
+      for (int i = 0; i < times.Count; i++) extra.Y.Add(null);
+      Classify(extra);
+      merged.Add(extra);
     }
 
     foreach (var tail in liveTail) {
@@ -773,6 +870,7 @@ public static class Trend {
           byte[] rst = ReadShare(f);
           uint acq = Acquired(rst);
           long wall = (long)acq - EstOffset;
+          if (!InRun(wall)) continue;
           if (wall < times[0] - 3600 || wall > times[times.Count - 1] + 3600) continue;
           injections.Add(wall);
           injNo.Add(RunNo(Path.GetFileName(f)));
@@ -942,6 +1040,7 @@ public static class Trend {
       try {
         byte[] rst = ReadShare(f);
         long wall = (long)Acquired(rst) - EstOffset;
+        if (!InRun(wall)) continue;
         double? h2Area, coArea, co2Area, ch4Area;
         ComponentAreas(rst, out h2Area, out coArea, out co2Area, out ch4Area);
         double? h2 = MolNum(h2Area, mH2, bH2);
@@ -1032,8 +1131,8 @@ public static class Trend {
   static void ScaleBrooks(List<Series> series, List<long> times, List<MixPoint> knots) {
     foreach (var ser in series) {
       bool hydrogen;
-      if (Named(ser.Name, "Inlet Brooks H2")) hydrogen = true;
-      else if (Named(ser.Name, "Inlet Brooks N2")) hydrogen = false;
+      if (Named(ser.Name, "Inlet Brooks H2") || Named(ser.Name, "Inlet Brooks H2 setpoint")) hydrogen = true;
+      else if (Named(ser.Name, "Inlet Brooks N2") || Named(ser.Name, "Inlet Brooks N2 setpoint")) hydrogen = false;
       else continue;
       int n = ser.Y.Count < times.Count ? ser.Y.Count : times.Count;
       for (int i = 0; i < n; i++) ser.Y[i] = ScaleMeter(ser.Y[i], times[i], knots, hydrogen);
@@ -1089,6 +1188,20 @@ public static class Trend {
   static double? AdjustedReading(double? raw, double k) {
     if (!raw.HasValue || raw.Value < 0 || raw.Value >= 9000) return null;
     return raw.Value * k;
+  }
+
+  // Both plates can be flowing. A blank meter is left out. Both blank stays blank.
+  static double? SumMeters(double? a, double? b) {
+    if (!a.HasValue && !b.HasValue) return null;
+    return (a.HasValue ? a.Value : 0) + (b.HasValue ? b.Value : 0);
+  }
+
+  static string SumCells(string a, string b) {
+    double va = 0, vb = 0;
+    bool ha = !string.IsNullOrEmpty(a) && double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out va);
+    bool hb = !string.IsNullOrEmpty(b) && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out vb);
+    if (!ha && !hb) return "";
+    return Num2((ha ? va : 0) + (hb ? vb : 0));
   }
 
   static double MolValue(string cell, ref bool any) {
@@ -1156,6 +1269,7 @@ public static class Trend {
           acq = Acquired(rst);
         } catch { continue; }
         long wall = (long)acq - EstOffset;
+        if (!InRun(wall)) continue;
         double? h2 = null, co = null, co2 = null, ch4 = null;
         try { ComponentAreas(rst, out h2, out co, out co2, out ch4); }
         catch { continue; }
@@ -1202,7 +1316,7 @@ public static class Trend {
           leftCell = Epoch.AddSeconds(left).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
           tempExit = Num2(tempX);
           pressExit = Num2(pressX);
-          inletExit = Num2(inletX);
+          inletExit = Num2(SumMeters(inletX, inletH2X));
         }
 
         string molH2 = mH2.HasValue ? Mol(h2, mH2, bH2) : "";
@@ -1321,7 +1435,8 @@ public static class Trend {
       if (!first) sb.Append(',');
       first = false;
       string inletCell = iFeed >= 0 ? row[iFeed] : "";
-      if (string.IsNullOrEmpty(inletCell) && iInletNow >= 0) inletCell = row[iInletNow];
+      if (string.IsNullOrEmpty(inletCell))
+        inletCell = SumCells(iInletNow >= 0 ? row[iInletNow] : "", iH2Now >= 0 ? row[iH2Now] : "");
       string h2Cell = iFeedH2 >= 0 ? row[iFeedH2] : "";
       if (string.IsNullOrEmpty(h2Cell) && iH2Now >= 0) h2Cell = row[iH2Now];
       string cin = "null";
