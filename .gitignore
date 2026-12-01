@@ -1,3 +1,4 @@
+# Machine-local server config. The lab process writes these.
 live/dev-notes.json
 live/dev-notes.json.*.tmp
 live/dev-notes.json.bak
@@ -5,3 +6,12 @@ live/paths.json
 live/publish.json
 live/snapshot.json
 live/snapshot.json.tmp
+
+# Local server logs.
+live/_server.out
+live/_server.err
+
+# Instrument drops. On the lab PC the server uses C:\LabDrop.
+# The copy moved out of this repo is on the Desktop:
+# minipilot-out-of-live-dashboard/labdrop
+labdrop/
