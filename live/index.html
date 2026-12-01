@@ -422,6 +422,16 @@
   .swatch.band.pair { background: rgba(125, 211, 252, 0.4); }
   .swatch.dash { border-top-style: dashed; }
   canvas { width: 100%; height: 220px; background: var(--panel); display: block; }
+  .plot-pending {
+    height: 220px;
+    background:
+      linear-gradient(#44403c, #44403c) 72px 16px / calc(100% - 112px) 1px no-repeat,
+      linear-gradient(#44403c, #44403c) 72px 58px / calc(100% - 112px) 1px no-repeat,
+      linear-gradient(#44403c, #44403c) 72px 100px / calc(100% - 112px) 1px no-repeat,
+      linear-gradient(#44403c, #44403c) 72px 142px / calc(100% - 112px) 1px no-repeat,
+      linear-gradient(#44403c, #44403c) 72px 184px / calc(100% - 112px) 1px no-repeat,
+      var(--panel);
+  }
   #cal-curve { width: 100%; max-width: 760px; height: 480px; background: #0A1018; margin: 0 0 18px; }
   .cal-top {
     display: grid;
@@ -504,6 +514,7 @@
     gap: 16px;
   }
   body.public-mobile #analysis.side-chart .results-layout { display: block; }
+  body.public-mobile #analysis.side-chart .conversion-block { min-height: 0; min-width: 0; }
   body.public-mobile #analysis.side-chart .conversion-block h2 {
     position: static;
     margin: 0 0 8px;
@@ -583,18 +594,27 @@
   #cal .analysis-actions { flex: 0 0 auto; width: max-content; align-self: flex-start; }
   #analysis.side-chart .results-with-chart {
     display: grid;
-    grid-template-columns: max-content minmax(280px, 1fr);
+    grid-template-columns: max-content minmax(480px, 1fr);
     column-gap: 28px;
     align-items: stretch;
   }
-  #analysis.side-chart .results-layout { display: contents; }
-  #analysis.side-chart .results-main { grid-column: 1; grid-row: 1; }
+  #analysis.side-chart .results-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    align-self: start;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #analysis.side-chart .results-side { flex: 0 0 auto; }
   #analysis.side-chart .results-main table.analysis { margin-top: 0; }
-  #analysis.side-chart .analysis-actions { grid-column: 1; grid-row: 2; margin-top: 14px; justify-self: start; }
+  #analysis.side-chart .analysis-actions { margin-top: 0; }
   #analysis.side-chart .conversion-block {
     grid-column: 2;
     grid-row: 1;
-    min-width: 0;
+    min-width: 480px;
+    min-height: 320px;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -608,7 +628,7 @@
   }
   #analysis.side-chart .conversion-block .chart-row {
     flex: 1 1 auto;
-    min-height: 0;
+    min-height: 320px;
   }
   #analysis.side-chart .conversion-block .chart-row > section { height: 100%; }
   #analysis.side-chart #conversion-canvas { height: 100%; }
@@ -898,8 +918,13 @@
     </div>
   </section>
 </div>
-<main id="charts"></main>
-<footer id="foot"></footer>
+<main id="charts" aria-busy="true">
+  <section class="chart-pending"><h2>Reactor temperature and pressure</h2><div class="plot-pending"></div></section>
+  <section class="chart-pending"><h2>Temperature (°C)</h2><div class="plot-pending"></div></section>
+  <section class="chart-pending"><h2>Pressure</h2><div class="plot-pending"></div></section>
+  <section class="chart-pending"><h2>Gas Flow</h2><div class="plot-pending"></div></section>
+</main>
+<footer id="foot">Drag the two handles to choose the start and end.</footer>
 <section id="pfd" hidden>
   <div class="pfd-switch" role="tablist" aria-label="Mini-pilot configuration">
     <button type="button" id="pfd-packed" role="tab" aria-selected="false">Packed tube reactor</button>
@@ -1516,6 +1541,116 @@ function chartPad(group) {
   if (group === "gas") return { l: 88, r: 40, t: 16, b: 34 };
   return { l: 72, r: 40, t: 16, b: 34 };
 }
+// Draw into a side buffer, then replace the visible canvas in one paint.
+// Assigning the visible canvas width clears its bitmap, and Chrome paints that
+// cleared bitmap in grayscale until the new colored lines upload. The buffer
+// keeps one saved baseline so a later frame can clear without reallocating it.
+function beginPlot(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const bw = Math.max(1, Math.round(w * dpr));
+  const bh = Math.max(1, Math.round(h * dpr));
+  let buf = canvas._plotBuf;
+  if (!buf) {
+    buf = document.createElement("canvas");
+    canvas._plotBuf = buf;
+  }
+  const resized = buf.width !== bw || buf.height !== bh;
+  if (buf.width !== bw) buf.width = bw;
+  if (buf.height !== bh) buf.height = bh;
+  const ctx = buf.getContext("2d", { alpha: false, colorSpace: "srgb" });
+  if (resized || !buf._baseline) {
+    ctx.save();
+    buf._baseline = true;
+  } else {
+    ctx.restore();
+    ctx.save();
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.fillStyle = "#1c1917";
+  ctx.fillRect(0, 0, buf.width, buf.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {
+    ctx: ctx,
+    w: w,
+    h: h,
+    blit: function () {
+      if (canvas.width !== bw) canvas.width = bw;
+      if (canvas.height !== bh) canvas.height = bh;
+      const view = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
+      view.setTransform(1, 0, 0, 1, 0, 0);
+      view.globalAlpha = 1;
+      view.globalCompositeOperation = "source-over";
+      view.drawImage(buf, 0, 0, canvas.width, canvas.height);
+    }
+  };
+}
+function lowerBound(times, sec) {
+  let lo = 0, hi = times.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] < sec) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+function upperBound(times, sec) {
+  let lo = 0, hi = times.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] <= sec) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+function chartInView(canvas) {
+  return canvas.clientWidth >= 2 && canvas.clientHeight >= 2;
+}
+function strokeTrend(ctx, s, plot0, plot1, plotSpan, start, X, scaleY, dpr, i0, i1) {
+  ctx.strokeStyle = s.color || "#e7e5e4";
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash(s.dash ? [5, 4] : []);
+  ctx.beginPath();
+  let pen = false;
+  let bucket = null;
+  const flush = () => {
+    if (!bucket) return;
+    if (!pen) ctx.moveTo(bucket.x, bucket.y0);
+    else ctx.lineTo(bucket.x, bucket.y0);
+    if (bucket.y1 !== bucket.y0) ctx.lineTo(bucket.x, bucket.y1);
+    pen = true;
+    bucket = null;
+  };
+  const from = i0 || 0;
+  const to = i1 == null ? data.times.length : i1;
+  for (let i = from; i < to; i++) {
+    const y = shown(s, s.y[i]);
+    const ms = start + data.times[i] * 1000;
+    if (y == null || ms < plot0 - plotSpan || ms > plot1 + plotSpan) {
+      flush();
+      pen = false;
+      continue;
+    }
+    const px = X(ms);
+    const py = scaleY(y);
+    const col = Math.round(px * dpr);
+    if (bucket && bucket.col === col) {
+      if (py < bucket.y0) bucket.y0 = py;
+      if (py > bucket.y1) bucket.y1 = py;
+    } else {
+      flush();
+      bucket = { col: col, x: px, y0: py, y1: py };
+    }
+  }
+  flush();
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
 function axisTitle(ctx, text, x, y, turn) {
   ctx.save();
   ctx.fillStyle = "#e7e5e4";
@@ -1539,25 +1674,65 @@ function legendName(s) {
   return seriesParts(s).map((n) => labels[n] || n).join(" / ");
 }
 
-function draw() {
+function paintHover() {
+  document.querySelectorAll("#charts > section canvas").forEach((canvas) => {
+    const frame = canvas._frame;
+    const buf = canvas._plotBuf;
+    if (!frame || !buf || !buf.width || !chartInView(canvas)) return;
+    const view = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
+    view.setTransform(1, 0, 0, 1, 0, 0);
+    view.globalAlpha = 1;
+    view.globalCompositeOperation = "source-over";
+    view.drawImage(buf, 0, 0, canvas.width, canvas.height);
+    if (hoverX == null || hoverX < frame.plot0 || hoverX > frame.plot1) return;
+    const dpr = window.devicePixelRatio || 1;
+    view.setTransform(dpr, 0, 0, dpr, 0, 0);
+    view.strokeStyle = "#e7e5e4";
+    view.lineWidth = 1;
+    view.beginPath();
+    view.moveTo(frame.X(hoverX), frame.y0);
+    view.lineTo(frame.X(hoverX), frame.y1);
+    view.stroke();
+  });
+}
+let drawRaf = 0;
+let drawOnly = null;
+let drawAll = false;
+function draw(only) {
+  if (!only) drawAll = true;
+  else if (!drawAll) drawOnly = drawOnly && drawOnly !== only ? null : (drawOnly || only);
+  if (drawRaf) return;
+  drawRaf = requestAnimationFrame(() => {
+    drawRaf = 0;
+    const onlyNow = drawAll ? null : drawOnly;
+    drawAll = false;
+    drawOnly = null;
+    drawNow(onlyNow);
+  });
+}
+function drawNow(only) {
   if (!data) return;
-  fitConversionChart();
-  const start = parseLocal(data.start).getTime();
+  if (!only || only === "conversion") fitConversionChart();
+  const start = data._startMs || (data._startMs = parseLocal(data.start).getTime());
   const [x0, x1] = viewBounds();
-  syncSliders();
+  if (!only) syncSliders();
   const span = Math.max(1, x1 - x0);
   document.querySelectorAll("#charts > section, #analysis [data-group='conversion'], #analysis [data-group='balance'], #phone-feeds > section, #phone [data-group='conversion']").forEach((section) => {
-    const canvas = section.querySelector("canvas");
-    if (!canvas || canvas.clientWidth < 2) return;
     const group = section.dataset.group;
+    if (only && group !== only) return;
+    const canvas = section.querySelector("canvas");
+    if (!canvas) return;
+    if (!chartInView(canvas)) {
+      if (!only) canvas._stale = true;
+      return;
+    }
+    canvas._stale = false;
     const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    const surface = beginPlot(canvas);
+    const ctx = surface.ctx;
+    const w = surface.w;
+    const h = surface.h;
+    try {
     if (group === "conversion") {
       drawConversion(ctx, w, h);
       return;
@@ -1580,12 +1755,16 @@ function draw() {
     const pad = chartPad(group);
     const iw = w - pad.l - pad.r;
     const ih = h - pad.t - pad.b;
+    const sec0 = (plot0 - start) / 1000;
+    const sec1 = (plot1 - start) / 1000;
+    const win0i = lowerBound(data.times, sec0);
+    const win1i = upperBound(data.times, sec1);
+    const stroke0 = Math.max(0, win0i - 1);
+    const stroke1 = Math.min(data.times.length, win1i + 1);
     const extent = (list) => {
       let lo = Infinity, hi = -Infinity;
       list.forEach((s) => {
-        for (let i = 0; i < data.times.length; i++) {
-          const ms = start + data.times[i] * 1000;
-          if (ms < plot0 || ms > plot1) continue;
+        for (let i = win0i; i < win1i; i++) {
           const y = shown(s, s.y[i]);
           if (y == null) continue;
           if (y < lo) lo = y;
@@ -1670,26 +1849,9 @@ function draw() {
     ctx.clip();
     series.forEach((s) => {
       const scaleY = dual && isReactorPress(s) ? Yr : Y;
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash(s.dash ? [5, 4] : []);
-      ctx.beginPath();
-      let pen = false;
-      for (let i = 0; i < data.times.length; i++) {
-        const y = shown(s, s.y[i]);
-        const ms = start + data.times[i] * 1000;
-        if (y == null || ms < plot0 - plotSpan || ms > plot1 + plotSpan) { pen = false; continue; }
-        const px = X(ms), py = scaleY(y);
-        if (!pen) { ctx.moveTo(px, py); pen = true; }
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
+      strokeTrend(ctx, s, plot0, plot1, plotSpan, start, X, scaleY, dpr, stroke0, stroke1);
       let tip = -1;
-      for (let i = data.times.length - 1; i >= 0; i--) {
-        const ms = start + data.times[i] * 1000;
-        if (ms > plot1) continue;
-        if (ms < plot0) break;
+      for (let i = win1i - 1; i >= win0i; i--) {
         if (shown(s, s.y[i]) != null) { tip = i; break; }
       }
       if (tip >= 0) {
@@ -1704,15 +1866,28 @@ function draw() {
     ctx.fillStyle = "#e7e5e4";
     ctx.font = 'bold 14px "Segoe UI", sans-serif';
     drawTimeAxis(ctx, X, plot0, plot1, pad.t + ih + 8, w);
-
-    if (hoverX != null && hoverX >= plot0 && hoverX <= plot1) {
-      ctx.strokeStyle = "#e7e5e4";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(X(hoverX), pad.t);
-      ctx.lineTo(X(hoverX), pad.t + ih);
-      ctx.stroke();
+    canvas._frame = { plot0: plot0, plot1: plot1, y0: pad.t, y1: pad.t + ih, X: X };
+    } finally {
+      surface.blit();
     }
+  });
+  if (!only) paintHover();
+}
+function paintStale() {
+  const pending = document.querySelectorAll("#charts > section canvas, #analysis canvas, #phone-feeds canvas, #phone canvas");
+  for (let i = 0; i < pending.length; i++) {
+    const canvas = pending[i];
+    if (!canvas._stale || !chartInView(canvas)) continue;
+    drawNow();
+    return;
+  }
+}
+let hoverRaf = 0;
+function scheduleHover() {
+  if (hoverRaf) return;
+  hoverRaf = requestAnimationFrame(() => {
+    hoverRaf = 0;
+    paintHover();
   });
 }
 
@@ -1948,13 +2123,14 @@ function render() {
       hoverX = x0 + Math.min(1, Math.max(0, frac)) * (x1 - x0);
       hoverGroup = section.dataset.group;
       readout(hoverX);
-      draw();
+      scheduleHover();
     });
-    canvas.addEventListener("mouseleave", () => { hoverX = null; hoverGroup = null; readout(null); draw(); });
+    canvas.addEventListener("mouseleave", () => { hoverX = null; hoverGroup = null; readout(null); scheduleHover(); });
     section.appendChild(canvas);
     host.appendChild(section);
   });
-  draw();
+  host.removeAttribute("aria-busy");
+  drawNow();
 }
 
 function flowColor(t) {
@@ -2003,12 +2179,17 @@ function glowActive() {
 
 function fitConversionChart() {
   const section = document.getElementById("analysis");
-  const table = document.getElementById("analysis-table");
+  const stack = document.querySelector("#analysis .results-layout");
   const canvas = document.getElementById("conversion-canvas");
-  if (!section || !table || !canvas) return;
-  const side = section.classList.contains("side-chart") && !section.hidden && table.offsetHeight > 40
+  if (!section || !canvas) return;
+  const side = section.classList.contains("side-chart") && !section.hidden
     && !document.body.classList.contains("public-mobile");
-  canvas.style.height = side ? table.offsetHeight + "px" : "";
+  if (!side) {
+    canvas.style.height = "";
+    return;
+  }
+  const stackH = stack ? stack.offsetHeight : 0;
+  canvas.style.height = Math.max(stackH, 320) + "px";
 }
 
 function paintConversion() {
@@ -2624,21 +2805,27 @@ function statusLine() {
   startLine.textContent = "Start time: " + fmtTime(start.getTime());
 }
 
-async function refreshPoints() {
-  try {
-    const res = await fetch("/api/points", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(collectVars())
-    });
-    if (res.ok) {
-      const points = await res.json();
-      convPoints = points;
-      const fresh = noteFreshPoints(points);
-      if (fresh.length) celebrateFresh(fresh);
-    }
-    fillAnalysis();
-  } catch (err) { /* keep the last points */ }
+let pointsFlight = null;
+function refreshPoints() {
+  if (pointsFlight) return pointsFlight;
+  pointsFlight = (async () => {
+    try {
+      const res = await fetch("/api/points", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectVars())
+      });
+      if (res.ok) {
+        const points = await res.json();
+        convPoints = points;
+        const fresh = noteFreshPoints(points);
+        if (fresh.length) celebrateFresh(fresh);
+      }
+      fillAnalysis();
+    } catch (err) { /* keep the last points */ }
+    finally { pointsFlight = null; }
+  })();
+  return pointsFlight;
 }
 
 function pointKey(p) { return p.when || p.file; }
@@ -3213,6 +3400,8 @@ function drawCalCurve() {
 }
 
 function fillAnalysis() {
+  const analysis = document.getElementById("analysis");
+  if (analysis && analysis.hidden && !document.body.classList.contains("public-mobile")) return;
   const body = document.querySelector("#analysis-table tbody");
   if (!body) return;
   const rows = (convPoints || []).slice().sort((a, b) => String(a.when).localeCompare(String(b.when)));
@@ -3255,15 +3444,25 @@ function drawSnapshot() {
   document.querySelectorAll("[data-brooks-note]").forEach((el) => { el.textContent = brooksKNote(); });
   updatePfd();
 }
-async function refreshPublic() {
-  const res = await fetch(ROOT + "/api/snapshot", { cache: "no-store" });
-  if (!res.ok) throw new Error("The public snapshot is not available (" + res.status + ")");
-  const snap = await res.json();
+let snapSig = "";
+function publicSnapSig(snap) {
+  const trend = snap.trend && typeof snap.trend === "object" ? snap.trend : {};
+  const points = Array.isArray(snap.points) ? snap.points : [];
+  let mix = points.length;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i] || {};
+    const when = String(p.when || p.file || "");
+    mix = (mix + when.length + Math.round(Number(p.x) * 1000 || 0) + Math.round(Number(p.cin) * 10 || 0)) | 0;
+  }
+  return [trend.updated || "", trend.samples || 0, points.length + ":" + mix, snap.vars ? JSON.stringify(snap.vars) : "", snap.notesAt || ""].join("|");
+}
+function applyPublicSnap(snap) {
   liveLink = snap;
   if (typeof snap.notes === "string") applyRemoteNotes(snap.notes);
   if (!snap.trend) {
     data = null;
     convPoints = [];
+    snapSig = "";
     statusLine();
     return;
   }
@@ -3273,21 +3472,50 @@ async function refreshPublic() {
     if (snap.vars) applyVars(snap.vars);
   }
   data = snap.trend;
+  delete data._startMs;
   convPoints = Array.isArray(snap.points) ? snap.points : [];
+  snapSig = publicSnapSig(snap);
   const fresh = noteFreshPoints(convPoints);
   if (fresh.length) celebrateFresh(fresh);
   fillAnalysis();
   drawSnapshot();
 }
+async function refreshPublic() {
+  const res = await fetch(ROOT + "/api/snapshot" + (data ? "?meta=1" : ""), { cache: "no-store" });
+  if (!res.ok) throw new Error("The public snapshot is not available (" + res.status + ")");
+  const body = await res.json();
+  if (data && body && body.trend == null && body.updated != null) {
+    liveLink = { connected: body.connected, receivedAt: body.receivedAt };
+    const sig = [body.updated || "", body.samples || 0, body.points || "", body.vars || "", body.notesAt || ""].join("|");
+    if (sig === snapSig) {
+      statusLine();
+      return;
+    }
+    const full = await fetch(ROOT + "/api/snapshot", { cache: "no-store" });
+    if (!full.ok) throw new Error("The public snapshot is not available (" + full.status + ")");
+    applyPublicSnap(await full.json());
+    return;
+  }
+  applyPublicSnap(body);
+}
+let trendVarsSig = "";
 async function refreshLocal() {
+  const varsPayload = collectVars();
   const res = await fetch("/api/trend", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
-    body: JSON.stringify(collectVars())
+    body: JSON.stringify(varsPayload)
   });
   if (!res.ok) throw new Error("The lab server did not return the trend (" + res.status + ")");
-  data = await res.json();
+  const next = await res.json();
+  const varsSig = JSON.stringify(varsPayload);
+  const same = data && next.updated === data.updated && next.samples === data.samples && varsSig === trendVarsSig;
+  if (!same) {
+    data = next;
+    delete data._startMs;
+    trendVarsSig = varsSig;
+  }
   await refreshPoints();
   try {
     const notesRes = await fetch("/api/lab-notes", { cache: "no-store" });
@@ -3296,16 +3524,29 @@ async function refreshLocal() {
       if (notesBody && typeof notesBody.content === "string") applyRemoteNotes(notesBody.content);
     }
   } catch (err) { /* keep the notes already on the page */ }
-  drawSnapshot();
+  if (!same) drawSnapshot();
+  else statusLine();
 }
-async function refresh() {
-  try {
-    if (PUBLIC) await refreshPublic();
-    else await refreshLocal();
-  } catch (err) {
-    document.querySelector("#sub .live-dot").hidden = true;
-    document.getElementById("sub-text").textContent = err && err.message ? err.message : String(err);
-  }
+let refreshFlight = null;
+function refresh() {
+  if (refreshFlight) return refreshFlight;
+  refreshFlight = (async () => {
+    try {
+      if (PUBLIC) await refreshPublic();
+      else await refreshLocal();
+    } catch (err) {
+      document.querySelector("#sub .live-dot").hidden = true;
+      document.getElementById("sub-text").textContent = err && err.message ? err.message : String(err);
+    } finally {
+      refreshFlight = null;
+    }
+  })();
+  return refreshFlight;
+}
+async function refreshNow() {
+  const pending = refreshFlight;
+  if (pending) await pending;
+  return refresh();
 }
 
 document.getElementById("phone").addEventListener("click", (ev) => {
@@ -3351,7 +3592,15 @@ window.addEventListener("resize", () => {
   drawCalCurve();
   placeAnalysisActions();
 });
-window.addEventListener("scroll", () => placeAnalysisActions(), { passive: true });
+let scrollPaint = 0;
+window.addEventListener("scroll", () => {
+  placeAnalysisActions();
+  if (scrollPaint) return;
+  scrollPaint = requestAnimationFrame(() => {
+    scrollPaint = 0;
+    paintStale();
+  });
+}, { passive: true });
 
 const VAR_IDS = [
   "cal-co-m","cal-co-b","cal-co2-m","cal-co2-b","cal-ch4-m","cal-ch4-b","cal-h2-m","cal-h2-b",
@@ -3573,7 +3822,8 @@ async function saveCalibration() {
     });
     if (!saved.ok) throw new Error("Could not save the run");
     varsSaved = true;
-    await refresh();
+    if (status) status.textContent = "Saved. Updating charts…";
+    await refreshNow();
     const table = await fetch("/api/table", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3598,9 +3848,11 @@ async function saveCalibration() {
     }
     const message = err && err.message ? err.message : String(err);
     if (status) {
-      status.textContent = message === "Failed to fetch"
-        ? "The lab server is not answering. Leave this page open and try Save calibration again."
-        : message;
+      status.textContent = varsSaved
+        ? "Saved. The charts will catch up. " + (message === "Failed to fetch" ? "The lab server is not answering." : message)
+        : (message === "Failed to fetch"
+          ? "The lab server is not answering. Leave this page open and try Save calibration again."
+          : message);
     }
   }
 }
@@ -4220,24 +4472,24 @@ document.getElementById("conversion-canvas").addEventListener("mousemove", (ev) 
   const rect = ev.currentTarget.getBoundingClientRect();
   convHover = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
   hoverGroup = "conversion";
-  draw();
+  draw("conversion");
 });
 document.getElementById("conversion-canvas").addEventListener("mouseleave", () => {
   convHover = null;
   hoverGroup = null;
   readout(null);
-  draw();
+  draw("conversion");
 });
 document.getElementById("balance-canvas").addEventListener("mousemove", (ev) => {
   const rect = ev.currentTarget.getBoundingClientRect();
   balanceHover = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
-  draw();
+  draw("balance");
 });
 document.getElementById("balance-canvas").addEventListener("mouseleave", () => {
   balanceHover = null;
   const readout = document.getElementById("balance-readout");
   if (readout) { readout.textContent = ""; readout.hidden = true; }
-  draw();
+  draw("balance");
 });
 document.getElementById("tab-info").addEventListener("click", () => showTab("info"));
 document.getElementById("tab-equations").addEventListener("click", () => showTab("equations"));
@@ -4385,11 +4637,11 @@ async function bootRun() {
   if (PUBLIC) {
     applyMobile();
     refresh();
-    setInterval(refresh, 3000);
+    setInterval(() => { refresh(); }, 3000);
   } else {
     loadPaths().catch((err) => pathStatus(String(err)));
     refresh();
-    setInterval(refresh, 3000);
+    setInterval(() => { refresh(); }, 3000);
   }
 }
 bootRun();

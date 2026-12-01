@@ -111,6 +111,26 @@ function applyIngest(body) {
   saveSnapshot();
 }
 
+function snapshotMeta() {
+  const trend = snapshot && snapshot.trend && typeof snapshot.trend === "object" && !Array.isArray(snapshot.trend) ? snapshot.trend : {};
+  const points = snapshot && Array.isArray(snapshot.points) ? snapshot.points : [];
+  let mix = points.length;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i] || {};
+    const when = String(p.when || p.file || "");
+    mix = (mix + when.length + Math.round(Number(p.x) * 1000 || 0) + Math.round(Number(p.cin) * 10 || 0)) | 0;
+  }
+  return {
+    connected: !!(snapshot && snapshot.connected),
+    receivedAt: snapshot ? snapshot.receivedAt : null,
+    notesAt: snapshot && snapshot.notesAt ? snapshot.notesAt : "",
+    updated: trend.updated || "",
+    samples: trend.samples || 0,
+    points: points.length + ":" + mix,
+    vars: snapshot && snapshot.vars ? JSON.stringify(snapshot.vars) : ""
+  };
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -139,6 +159,11 @@ const server = http.createServer(async (req, res) => {
     }
     const route = routeOf(req.url || "/");
     if (req.method === "GET" && route === "/api/snapshot") {
+      const q = (req.url || "").split("?")[1] || "";
+      if (/(^|&)meta=1(&|$)/.test(q)) {
+        sendJson(res, 200, snapshotMeta());
+        return;
+      }
       sendJson(res, 200, snapshot);
       return;
     }

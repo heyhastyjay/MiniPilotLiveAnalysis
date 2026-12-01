@@ -46,7 +46,7 @@ public static class Trend {
 
   static string SpecViewDir() {
     if (!string.IsNullOrEmpty(specViewDir)) return specViewDir;
-    return Path.Combine(LabRoot(), "SpecViewShareddata", "Copy Logs");
+    return Path.Combine(LabRoot(), "SpecViewShareddata", "CopyLogsSpecViewData");
   }
   static string ColeDir() {
     if (!string.IsNullOrEmpty(coleDir)) return coleDir;
@@ -54,7 +54,7 @@ public static class Trend {
   }
   static string GcDir() {
     if (!string.IsNullOrEmpty(gcDir)) return gcDir;
-    return Path.Combine(LabRoot(), "TotalChromSharedData", "CopyLogs");
+    return Path.Combine(LabRoot(), "TotalChromSharedData", "CopyLogsToSharedLabDrop");
   }
 
   static uint U32(byte[] d, int p) {

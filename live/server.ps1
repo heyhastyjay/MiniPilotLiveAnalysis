@@ -10,9 +10,9 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $htmlPath = Join-Path $PSScriptRoot 'index.html'
 $pathsFile = Join-Path $PSScriptRoot 'paths.json'
 $script:locations = [ordered]@{
-  specview = Join-Path $env:LABDROP (Join-Path 'SpecViewShareddata' 'Copy Logs')
+  specview = Join-Path $env:LABDROP (Join-Path 'SpecViewShareddata' 'CopyLogsSpecViewData')
   cole = Join-Path $env:LABDROP 'ColePalmerSharedData'
-  gc = Join-Path $env:LABDROP (Join-Path 'TotalChromSharedData' 'CopyLogs')
+  gc = Join-Path $env:LABDROP (Join-Path 'TotalChromSharedData' 'CopyLogsToSharedLabDrop')
   calibration = Join-Path $env:LABDROP 'livedashboardvariables'
   injectionTable = Join-Path (Join-Path $env:LABDROP 'InjectionTables') 'injection-table.csv'
 }
@@ -121,6 +121,12 @@ $script:pub = [hashtable]::Synchronized(@{
   NotesAt = ''
   NotesPath = ''
   Gate = $script:trendGate
+  TrendJson = ''
+  TrendVars = ''
+  TrendAt = [datetime]::MinValue
+  PointsJson = ''
+  PointsVars = ''
+  PointsAt = [datetime]::MinValue
 })
 function Import-PublishConfig {
   $candidates = @(Join-Path $PSScriptRoot 'publish.json')
@@ -287,6 +293,12 @@ while ($true) {
       }
       $trend = [Trend]::BuildJson($fh2, $fco, $fco2, $fch4, $fn2, $h2m, $h2b, $com, $cob, $co2m, $co2b, $ch4m, $ch4b)
       $points = Points-FromVars $varsNow
+      $sync.TrendJson = $trend
+      $sync.PointsJson = $points
+      $sync.TrendVars = $varsNow
+      $sync.PointsVars = $varsNow
+      $sync.TrendAt = [datetime]::UtcNow
+      $sync.PointsAt = [datetime]::UtcNow
     } finally {
       [System.Threading.Monitor]::Exit($sync.Gate)
     }
@@ -302,6 +314,15 @@ while ($true) {
 '@).AddArgument($script:pub).AddArgument((Join-Path $PSScriptRoot 'Trend.cs'))
 $script:publishHandle = $publisher.BeginInvoke()
 
+function Test-FreshCache($json, $vars, $at, $want) {
+  if ([string]::IsNullOrWhiteSpace([string]$json)) { return $false }
+  if ([string]$vars -ne [string]$want) { return $false }
+  if ($at -isnot [datetime] -or $at -eq [datetime]::MinValue) { return $false }
+  return (([datetime]::UtcNow) - $at).TotalSeconds -lt 8
+}
+function Send-Cached($ctx, $json) {
+  Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes([string]$json)) 'application/json; charset=utf-8' 200
+}
 function Send-Bytes($ctx, $bytes, $type, $status) {
   $ctx.Response.StatusCode = $status
   $ctx.Response.ContentType = $type
@@ -730,6 +751,9 @@ while ($listener.IsListening) {
     } elseif ($path -eq '/api/trend' -and $ctx.Request.HttpMethod -eq 'POST') {
       $raw = Read-Body $ctx.Request
       if (-not [string]::IsNullOrWhiteSpace($raw)) { $script:pub.VarsJson = $raw }
+      if (Test-FreshCache $script:pub.TrendJson $script:pub.TrendVars $script:pub.TrendAt $raw) {
+        Send-Cached $ctx $script:pub.TrendJson
+      } else {
       $doc = $raw | ConvertFrom-Json
       $feed = $doc.feed
       $cal = $doc.calibration
@@ -748,7 +772,11 @@ while ($listener.IsListening) {
         $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.slope } else { '' }),
         $(if ($cal -and $cal.ch4) { Format-TrendNumber $cal.ch4.intercept } else { '' })
       ) }
+      $script:pub.TrendJson = $json
+      $script:pub.TrendVars = $raw
+      $script:pub.TrendAt = [datetime]::UtcNow
       Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8' 200
+      }
     } elseif ($path -eq '/api/trend') {
       $saved = $null
       if (-not [string]::IsNullOrWhiteSpace([string]$script:pub.VarsJson)) { $saved = ([string]$script:pub.VarsJson) | ConvertFrom-Json }
@@ -857,6 +885,9 @@ while ($listener.IsListening) {
     } elseif ($path -eq '/api/points' -and $ctx.Request.HttpMethod -eq 'POST') {
       $raw = Read-Body $ctx.Request
       $script:pub.VarsJson = $raw
+      if (Test-FreshCache $script:pub.PointsJson $script:pub.PointsVars $script:pub.PointsAt $raw) {
+        Send-Cached $ctx $script:pub.PointsJson
+      } else {
       $doc = $raw | ConvertFrom-Json
       function As-Text($v) {
         if ($null -eq $v) { return '' }
@@ -879,7 +910,11 @@ while ($listener.IsListening) {
         $(if ($feed) { As-Text $feed.ch4 } else { '' }),
         $(if ($feed) { As-Text $feed.n2 } else { '' })
       ) }
+      $script:pub.PointsJson = $json
+      $script:pub.PointsVars = $raw
+      $script:pub.PointsAt = [datetime]::UtcNow
       Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8' 200
+      }
     } elseif ($path -eq '/api/dev-notes' -and $ctx.Request.HttpMethod -eq 'GET') {
       Send-Json $ctx @{ ok = $true; note = (Read-DevNotes) } 200
     } elseif ($path -eq '/api/dev-notes' -and $ctx.Request.HttpMethod -eq 'PUT') {
