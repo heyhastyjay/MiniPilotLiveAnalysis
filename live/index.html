@@ -52,24 +52,6 @@
     align-items: flex-end;
     gap: 8px;
   }
-  .view-mode-toggle { display: inline-flex; align-items: center; gap: 4px; }
-  body:not(.public-view) .view-mode-toggle { display: none; }
-  .view-mode-toggle button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    color: var(--muted);
-    background: transparent;
-  }
-  .view-mode-toggle button.on {
-    color: #1c1917;
-    background: var(--ink);
-    border-color: var(--ink);
-  }
-  .view-mode-toggle svg { display: block; }
   .public-view .lab-only { display: none !important; }
   .public-view #cal button, .public-view #inputs button { display: none; }
   .tabs { display: flex; align-items: center; gap: 6px; padding: 0 28px 8px; }
@@ -122,14 +104,6 @@
     box-shadow: 0 0 0 4px #fff;
   }
   .pill.wait { color: #57534e; border-color: #a8a29e; }
-  .pfd-map { border-collapse: collapse; width: 100%; max-width: 920px; margin-top: 16px; }
-  .pfd-map th, .pfd-map td {
-    border-bottom: 1px solid var(--line);
-    padding: 8px 16px 8px 0;
-    text-align: left;
-    vertical-align: top;
-  }
-  .pfd-map th { color: var(--ink); font-weight: 600; }
   #cal, #inputs, #info, #equations { padding: 4px 28px 28px; max-width: 1100px; }
   #cal h2, #inputs h2, #info h2, #equations h2 {
     margin: 22px 0 6px;
@@ -137,6 +111,8 @@
     border-top: 1px solid var(--line);
   }
   #cal h2:first-of-type, #inputs h2:first-of-type, #info h2:first-child, #equations h2:first-of-type { margin-top: 4px; padding-top: 0; border-top: 0; }
+  #cal > h2:first-of-type { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  #inputs .lab-only > h2 { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
   #equations p { margin: 0 0 10px; max-width: 820px; }
   #equations pre {
     background: var(--panel);
@@ -179,6 +155,7 @@
     overflow-wrap: anywhere;
     font: 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
   }
+  .path-row.path-fixed { grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); }
   .path-actions { display: flex; gap: 6px; }
   .dev-note { color: #f87171; font-weight: 600; margin: 0 0 8px; }
   table.pipeline { border-collapse: collapse; width: 100%; margin-top: 4px; }
@@ -192,9 +169,9 @@
   table.pipeline th { font-weight: 600; width: 4.5em; }
   ul.var-map { margin: 6px 0 8px 1.5em; padding: 0; list-style: none; }
   ul.var-map li { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
-  .ticket-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .ticket-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
   .ticket-actions a { color: var(--accent); }
-  #ticket-form { max-width: 560px; }
+  #ticket-form { max-width: 720px; }
   #ticket-form input[type="email"], #ticket-form textarea {
     background: var(--bg);
     color: var(--ink);
@@ -207,6 +184,23 @@
   .ticket-choices label { display: flex; gap: 8px; align-items: center; }
   #ticket-form textarea { min-height: 140px; resize: vertical; }
   #ticket-form .field-label { display: block; color: var(--muted); margin: 12px 0 6px; }
+  .ticket-attach {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .ticket-attach .cal-note { margin: 0; }
+  #ticket-add-file {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  #ticket-add-file svg { display: block; }
   .ticket-files { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .ticket-files li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
   .ticket-files img { width: 48px; height: 36px; object-fit: cover; background: var(--bg); border: 1px solid var(--line); }
@@ -229,9 +223,21 @@
     max-width: 520px;
   }
   .cal-gas-grid .field { text-align: center; }
-  #feed-extras { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-width: 420px; }
+  #feed-lines, #feed-extras { display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+  #feed-extras { margin-top: 8px; }
   #feed-extras:empty { display: none; }
-  .feed-extra { display: grid; grid-template-columns: 1fr 120px auto; gap: 8px; align-items: center; }
+  .feed-line, .feed-extra { display: grid; grid-template-columns: 80px minmax(0, 1fr) 36px; gap: 8px; align-items: center; }
+  .feed-extra { grid-template-columns: minmax(0, 1fr) 120px 36px; }
+  .feed-line[hidden] { display: none; }
+  .feed-trash {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .feed-trash svg { display: block; }
   #feed-add { margin-top: 10px; }
   table.k-table {
     border-collapse: collapse;
@@ -417,6 +423,19 @@
   .swatch.dash { border-top-style: dashed; }
   canvas { width: 100%; height: 220px; background: var(--panel); display: block; }
   #cal-curve { width: 100%; max-width: 760px; height: 480px; background: #0A1018; margin: 0 0 18px; }
+  .cal-top {
+    display: grid;
+    grid-template-columns: minmax(320px, 540px) minmax(280px, 1fr);
+    gap: 8px 36px;
+    align-items: start;
+    margin-bottom: 8px;
+  }
+  .cal-top h2 { margin-top: 4px; padding-top: 0; border-top: 0; }
+  .cal-gases, .cal-curve-block { min-width: 0; }
+  .cal-curve-block #cal-curve { max-width: none; height: 420px; margin: 0; }
+  @media (max-width: 900px) {
+    .cal-top { grid-template-columns: 1fr; }
+  }
   #phone { display: none; }
   .phone-tabs {
     display: flex;
@@ -453,27 +472,88 @@
   body.public-mobile .head-right { display: contents; }
   body.public-mobile .head-end { display: contents; }
   body.public-mobile .brand-side { display: contents; }
-  body.public-mobile .header-rule { display: none; }
-  body.public-mobile .view-mode-toggle { grid-column: 2; grid-row: 1; align-self: start; }
   body.public-mobile .range-stack { display: none; }
   body.public-mobile h1 { font-size: 17px; }
-  body.public-mobile .tabs,
   body.public-mobile .logo,
-  body.public-mobile #window,
-  body.public-mobile #charts,
-  body.public-mobile #foot,
   body.public-mobile #pfd,
-  body.public-mobile #analysis,
-  body.public-mobile #cal,
   body.public-mobile #inputs,
   body.public-mobile #info,
   body.public-mobile #equations,
-  body.public-mobile .credit { display: none !important; }
-  body.public-mobile #phone { display: block; }
+  body.public-mobile .credit,
+  body.public-mobile #phone,
+  body.public-mobile #tab-inputs,
+  body.public-mobile #tab-pfd,
+  body.public-mobile #tab-equations,
+  body.public-mobile #tab-info,
+  body.public-mobile .balance-block { display: none !important; }
+  body.public-mobile .tabs {
+    display: flex;
+    padding: 4px 12px 8px;
+    overflow-x: auto;
+  }
+  body.public-mobile .header-rule { display: block; }
+  body.public-mobile .window,
+  body.public-mobile main,
+  body.public-mobile footer,
+  body.public-mobile #analysis,
+  body.public-mobile #cal { padding-left: 12px; padding-right: 12px; }
+  body.public-mobile footer { height: auto; min-height: 42px; }
+  body.public-mobile #analysis.side-chart .results-with-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  body.public-mobile #analysis.side-chart .results-layout { display: block; }
+  body.public-mobile #analysis.side-chart .conversion-block h2 {
+    position: static;
+    margin: 0 0 8px;
+    white-space: normal;
+  }
+  body.public-mobile #analysis.side-chart .conversion-block .chart-row { min-height: 0; }
+  body.public-mobile #analysis.side-chart #conversion-canvas { height: 240px; }
+  body.public-mobile .cal-gas-grid {
+    grid-template-columns: 44px repeat(3, minmax(0, 1fr));
+    max-width: none;
+    width: 100%;
+  }
+  body.public-mobile .cal-curve-block #cal-curve { height: 260px; }
+  .conversion-key { display: none; }
+  body.public-mobile .conversion-key:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 10px 0 4px;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .conversion-key span { display: flex; align-items: flex-start; gap: 8px; }
+  .conversion-key i {
+    width: 18px;
+    height: 3px;
+    margin-top: 7px;
+    flex: 0 0 auto;
+  }
+  .public-view .lab-notes-block { display: none !important; }
+  .public-view #cal input:not([type="hidden"]),
+  .public-view #cal select,
+  .public-view #cal textarea { pointer-events: none; }
   #analysis { padding: 4px 28px 28px; }
   #analysis h2 { margin: 22px 0 6px; }
-  #analysis h2:first-child,
+  #analysis h2:first-of-type,
   #analysis .analysis-actions + h2 { margin-top: 4px; }
+  .analysis-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+  .analysis-top h2 { margin: 4px 0 6px; }
+  .analysis-download {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex: 0 0 auto;
+    margin-top: 4px;
+  }
+  .analysis-download .action-status { color: var(--muted); font-size: 13px; text-align: right; }
   .analysis-actions {
     display: flex;
     flex-direction: column;
@@ -492,7 +572,60 @@
   .analysis-actions button { width: 100%; }
   .results-layout { display: flex; align-items: flex-start; gap: 18px; }
   .results-main { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+  .results-side {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 0 0 260px;
+    gap: 14px;
+  }
+  .results-side .analysis-actions { flex: 0 0 auto; }
   #cal .analysis-actions { flex: 0 0 auto; width: max-content; align-self: flex-start; }
+  #analysis.side-chart .results-with-chart {
+    display: grid;
+    grid-template-columns: max-content minmax(280px, 1fr);
+    column-gap: 28px;
+    align-items: stretch;
+  }
+  #analysis.side-chart .results-layout { display: contents; }
+  #analysis.side-chart .results-main { grid-column: 1; grid-row: 1; }
+  #analysis.side-chart .results-main table.analysis { margin-top: 0; }
+  #analysis.side-chart .analysis-actions { grid-column: 1; grid-row: 2; margin-top: 14px; justify-self: start; }
+  #analysis.side-chart .conversion-block {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  #analysis.side-chart .conversion-block h2 {
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+    margin: 0 0 10px;
+    white-space: nowrap;
+  }
+  #analysis.side-chart .conversion-block .chart-row {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  #analysis.side-chart .conversion-block .chart-row > section { height: 100%; }
+  #analysis.side-chart #conversion-canvas { height: 100%; }
+  body.public-view:not(.public-mobile) #analysis .results-layout { display: block; }
+  body.public-view:not(.public-mobile) .topbar > .analysis-actions {
+    grid-column: 1 / -1;
+    justify-self: end;
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: max-content;
+    max-width: min(460px, calc(100vw - 56px));
+    gap: 8px 16px;
+    margin: 8px 28px 10px;
+  }
+  body.public-view:not(.public-mobile) .topbar > .analysis-actions .exclude-row { flex-wrap: nowrap; }
   body.public-mobile .analysis-actions { display: none !important; }
   #lab-notes { width: 100%; max-width: 720px; min-height: 320px; resize: vertical; }
   #analysis canvas { width: 100%; height: 320px; background: var(--panel); display: block; }
@@ -595,7 +728,15 @@
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
-  footer { color: var(--muted); font-size: 12px; padding: 4px 28px 4px; }
+  footer {
+    box-sizing: border-box;
+    height: 42px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 4px 28px;
+  }
   footer strong { color: var(--ink); font-weight: 700; }
   footer .readout-dot { margin: 0 0.55em; }
   .credit {
@@ -604,10 +745,15 @@
     right: 0;
     bottom: 0;
     z-index: 6;
+    margin: 0;
     background: var(--bg);
     border-top: 1px solid var(--line);
+    box-sizing: border-box;
+    height: 50px;
+    overflow: hidden;
     color: var(--muted);
     font-size: 12px;
+    line-height: 1.4;
     text-align: center;
     padding: 8px 28px;
   }
@@ -675,16 +821,6 @@
     <div class="sub" id="sub"><span class="live-dot" hidden></span><span id="sub-text">Loading today’s run…</span><span id="sub-start" hidden></span></div>
   </div>
   <div class="head-right">
-  <div class="head-end">
-    <div class="view-mode-toggle" id="view-mode" aria-label="Desktop or mobile view">
-      <button type="button" data-view="desktop" aria-label="View desktop" title="View desktop" aria-pressed="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M4.5 5.5h15A1.5 1.5 0 0 1 21 7v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 15.5V7a1.5 1.5 0 0 1 1.5-1.5z"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M8 20.5h8M12 17v3.5"/></svg>
-      </button>
-      <button type="button" data-view="mobile" aria-label="View mobile" title="View mobile" aria-pressed="false">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M8 2.75h8a1.75 1.75 0 0 1 1.75 1.75v15a1.75 1.75 0 0 1-1.75 1.75H8A1.75 1.75 0 0 1 6.25 19.5v-15A1.75 1.75 0 0 1 8 2.75z"/><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M10.5 18.25h3"/></svg>
-      </button>
-    </div>
-  </div>
   <div class="brand-side">
   <img class="logo" src="/igit.png" alt="Stony Brook University Institute of Gas Innovation and Technology">
     <div class="phone-qr" title="Scan to open minipilot.jayhasty.com">
@@ -702,7 +838,7 @@
   <button type="button" id="tab-pfd">Process Flow Diagram</button>
   <button type="button" id="tab-equations">Equations</button>
   <button type="button" id="tab-info" class="lab-only">Settings</button>
-  <button type="button" id="ding-toggle" class="ding-button" aria-pressed="true" aria-label="Analysis Ding" title="Analysis Ding">
+  <button type="button" id="ding-toggle" class="ding-button lab-only" aria-pressed="true" aria-label="Analysis Ding" title="Analysis Ding">
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
       <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" d="M4 9.5h2.6L11 6v12l-4.4-3.5H4z"/>
       <path class="ding-waves" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M15 9.2a3.2 3.2 0 0 1 0 5.6M17.6 7a6 6 0 0 1 0 10"/>
@@ -753,7 +889,7 @@
           <tr>
             <th class="range">Reactor Pressure (psi)</th>
             <th class="range">Reactor Temp (°C)</th>
-            <th>Inlet Brooks N2 (SCCM)</th>
+            <th>Inlet (SCCM)</th>
             <th>Carbon conversion (%)</th>
           </tr>
         </thead>
@@ -785,58 +921,59 @@
       <span class="pill" id="pfd-rt" style="left:82.1%;top:5.4%" title="Reactor temperature, top thermocouple">—</span>
       <span class="pill" id="pfd-ip" style="left:94.1%;top:61.2%" title="I/P output, pressure output">—</span>
     </div>
-    <table class="pfd-map">
-      <thead>
-        <tr><th>Place on the drawing</th><th>Live value</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Nitrogen MFC</td><td><code>Inlet Brooks N2</code></td></tr>
-        <tr><td>Hydrogen MFC</td><td><code>Inlet Brooks H2</code></td></tr>
-        <tr><td>PT and PG</td><td><code>Reactor Pressure</code></td></tr>
-        <tr><td>Top thermocouple</td><td><code>Reactor Temp</code>. The thermocouples below it are not used.</td></tr>
-        <tr><td>I/P</td><td><code>Pressure output</code></td></tr>
-      </tbody>
-    </table>
   </div>
 </section>
-<section id="analysis" hidden>
-  <h2>Results</h2>
-  <p class="cal-note" id="analysis-cal-updated"></p>
+<section id="analysis" class="side-chart" hidden>
+  <div class="analysis-top">
+    <div>
+      <h2>Results</h2>
+      <p class="cal-note" id="analysis-cal-updated"></p>
+    </div>
+    <div class="analysis-download lab-only">
+      <button type="button" id="download-table">Download all results</button>
+      <span id="table-status" class="action-status"></span>
+    </div>
+  </div>
+  <div class="results-with-chart">
   <div class="results-layout">
     <div class="results-main">
-      <p class="cal-note" id="analysis-feed"></p>
       <table class="analysis is-consolidated" id="analysis-table">
         <thead>
           <tr>
             <th class="range">Reactor Pressure (psi)</th>
             <th class="range">Reactor Temp (°C)</th>
-            <th>Inlet Brooks N2 (SCCM)</th>
+            <th>Inlet (SCCM)</th>
             <th>Carbon conversion (%)</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
     </div>
-    <aside class="analysis-actions">
-      <button type="button" id="download-table" class="lab-only">Download all results</button>
-      <span id="table-status" class="action-status"></span>
-      <div class="exclude-row">
-        <span>Excluded points</span>
-        <input id="show-excluded" type="range" min="0" max="1" step="1" value="0" aria-label="Show excluded points">
-        <span id="show-excluded-label">Hidden</span>
-      </div>
-      <div class="exclude-row">
-        <span>Consolidate table</span>
-        <input id="consolidate" type="range" min="0" max="1" step="1" value="1" aria-label="Consolidate table">
-      </div>
-    </aside>
+    <div class="results-side">
+      <aside class="analysis-actions">
+        <div class="exclude-row">
+          <span>Excluded points</span>
+          <input id="show-excluded" type="range" min="0" max="1" step="1" value="0" aria-label="Show excluded points">
+          <span id="show-excluded-label">Hidden</span>
+        </div>
+        <div class="exclude-row">
+          <span>Consolidate table</span>
+          <input id="consolidate" type="range" min="0" max="1" step="1" value="1" aria-label="Consolidate table">
+        </div>
+      </aside>
+    </div>
   </div>
+  <div class="conversion-block">
   <h2>Carbon conversion</h2>
   <div class="chart-row">
     <section data-group="conversion">
       <canvas id="conversion-canvas"></canvas>
     </section>
   </div>
+  <div id="conversion-key" class="conversion-key" hidden></div>
+  </div>
+  </div>
+  <div class="balance-block">
   <h2>Carbon balance</h2>
   <div class="chart-row">
     <section data-group="balance">
@@ -844,19 +981,32 @@
     </section>
   </div>
   <p class="cal-note" id="balance-readout" hidden></p>
+  </div>
 </section>
 <section id="inputs" hidden>
-  <h2>Lab notes</h2>
-  <p class="cal-note" id="lab-notes-file">Saves automatically.</p>
-  <textarea id="lab-notes" aria-label="Lab notes"></textarea>
   <h2>Feed gas composition</h2>
   <p class="cal-note">Volume %. The total is checked against 100%.</p>
-  <div class="cal-grid k">
-    <span>H2</span><input id="feed-h2" type="number" step="any" value="66.67" aria-label="Feed H2 percent">
-    <span>CO</span><input id="feed-co" type="number" step="any" value="33.33" aria-label="Feed CO percent">
-    <span>CO2</span><input id="feed-co2" type="number" step="any" value="0" aria-label="Feed CO2 percent">
-    <span>CH4</span><input id="feed-ch4" type="number" step="any" value="0" aria-label="Feed methane percent">
-    <span>N2</span><input id="feed-n2" type="number" step="any" value="0" aria-label="Feed N2 percent">
+  <div id="feed-lines">
+    <div class="feed-line" data-gas="h2">
+      <span>H2</span><input id="feed-h2" type="number" step="any" value="66.67" aria-label="Feed H2 percent">
+      <button type="button" class="feed-trash" data-gas="h2" aria-label="Remove H2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+    </div>
+    <div class="feed-line" data-gas="co">
+      <span>CO</span><input id="feed-co" type="number" step="any" value="33.33" aria-label="Feed CO percent">
+      <button type="button" class="feed-trash" data-gas="co" aria-label="Remove CO"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+    </div>
+    <div class="feed-line" data-gas="co2">
+      <span>CO2</span><input id="feed-co2" type="number" step="any" value="0" aria-label="Feed CO2 percent">
+      <button type="button" class="feed-trash" data-gas="co2" aria-label="Remove CO2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+    </div>
+    <div class="feed-line" data-gas="ch4">
+      <span>CH4</span><input id="feed-ch4" type="number" step="any" value="0" aria-label="Feed methane percent">
+      <button type="button" class="feed-trash" data-gas="ch4" aria-label="Remove CH4"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+    </div>
+    <div class="feed-line" data-gas="n2">
+      <span>N2</span><input id="feed-n2" type="number" step="any" value="0" aria-label="Feed N2 percent">
+      <button type="button" class="feed-trash" data-gas="n2" aria-label="Remove N2"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+    </div>
   </div>
   <div id="feed-extras"></div>
   <button type="button" id="feed-add">+ add gas</button>
@@ -866,29 +1016,52 @@
     <button type="button" id="feed-save">Save feedgas</button>
   </div>
   <p id="feed-status" class="cal-note"></p>
+  <div class="lab-notes-block">
+  <h2>Lab notes</h2>
+  <p class="cal-note" id="lab-notes-file">Saves automatically.</p>
+  <textarea id="lab-notes" aria-label="Lab notes"></textarea>
+  </div>
 
-  <h2>Run variables</h2>
-  <p class="cal-note" id="var-folder-note">Saved in the calibration inputs folder on Settings.</p>
-  <div class="cal-grid k run-name-row">
-    <span>Run name</span>
-    <div class="run-file">
-      <input id="run-name" type="text" placeholder="run-variables" aria-label="Run name">
-      <span class="json-ext">.json</span>
+  <div class="lab-only">
+  <h2>Real-time input files</h2>
+  <p class="cal-note">These folders are read on every refresh. Change points the program at a different folder.</p>
+  <div class="path-row">
+    <div>
+      <div>SpecView</div>
+      <div class="cal-note">*.LOG, and livelog.csv</div>
+    </div>
+    <code id="path-specview"></code>
+    <div class="path-actions">
+      <button type="button" data-key="specview" data-act="change">Change</button>
+      <button type="button" data-key="specview" data-act="cancel" hidden>Cancel</button>
     </div>
   </div>
-  <div class="var-actions">
-    <button type="button" id="var-save">Save run variables</button>
-    <button type="button" id="var-save-as">Save to a different location</button>
-    <select id="var-list" aria-label="Saved run variables"><option value="">Saved files</option></select>
-    <button type="button" id="var-load">Load</button>
-    <button type="button" id="var-load-from">Load from a different location</button>
+  <div class="path-row">
+    <div>
+      <div>Cole-Parmer outlet meter</div>
+      <div class="cal-note">flowlog-*.log</div>
+    </div>
+    <code id="path-cole"></code>
+    <div class="path-actions">
+      <button type="button" data-key="cole" data-act="change">Change</button>
+      <button type="button" data-key="cole" data-act="cancel" hidden>Cancel</button>
+    </div>
   </div>
-  <p id="var-status"></p>
-  <p class="cal-note">One row per GC injection. Product-gas cells are the median within 30 seconds. Reactor temperature, pressure, and the Brooks inlets are the nearest SpecView sample. Brooks K is calculated from that injection’s gas composition and eased across the window from the previous injection. The 1 L dead volume shifts a second set of those reactor values back by 1 / volumetric flow. Gas % uses the calibration curve, and a gas with no curve is written as peak area. Carbon conversion and the carbon balance use those percents, this feed, the adjusted inlet mass flow, and the product-gas mass flow.</p>
+  <div class="path-row">
+    <div>
+      <div>TotalChrom GC</div>
+      <div class="cal-note">datafile_*.rst</div>
+    </div>
+    <code id="path-gc"></code>
+    <div class="path-actions">
+      <button type="button" data-key="gc" data-act="change">Change</button>
+      <button type="button" data-key="gc" data-act="cancel" hidden>Cancel</button>
+    </div>
+  </div>
+  <p id="path-status" class="cal-note"></p>
+  </div>
 </section>
 <section id="cal" hidden>
-  <h2>Calibration curve</h2>
-  <canvas id="cal-curve" aria-label="Calibration trend lines"></canvas>
   <!-- Active fit. area = m × gas% + b. Hydrogen has no line. -->
   <input id="cal-co-m" type="hidden" value="182471">
   <input id="cal-co-b" type="hidden" value="657489">
@@ -898,8 +1071,10 @@
   <input id="cal-ch4-b" type="hidden" value="6787">
   <input id="cal-h2-m" type="hidden" value="">
   <input id="cal-h2-b" type="hidden" value="">
-  <h2>Calibration gas</h2>
-  <p class="cal-note">Volume % in each calibration gas. Type in "bal" in the last empty cell and press Enter to fill the remaining balance once the other gases in that column are filled.</p>
+  <div class="cal-top">
+  <div class="cal-gases">
+  <h2>Calibration Gas Compositions</h2>
+  <p class="cal-note">Volume % in each calibration gas. <span class="lab-only">Type in "bal" in the last empty cell and press Enter to fill the remaining balance once the other gases in that column are filled.</span></p>
   <div class="cal-gas-grid">
     <span>Name</span>
     <input id="calgas-a-name" type="text" aria-label="Calibration gas 1 name" autocomplete="off">
@@ -931,6 +1106,12 @@
   <div class="cal-save-row">
     <button type="button" id="cal-save" class="lab-only">Save calibration</button>
     <span id="cal-save-status"></span>
+  </div>
+  </div>
+  <div class="cal-curve-block">
+  <h2>Calibration curve</h2>
+  <canvas id="cal-curve" aria-label="Calibration trend lines"></canvas>
+  </div>
   </div>
   <h2>Injection table</h2>
   <div class="results-layout">
@@ -984,7 +1165,8 @@
 <h2>4. Brooks inlet flow</h2>
 <p>The Brooks meter is calibrated for one gas. For a mixture, the logged SCCM is multiplied by K.</p>
 <pre>SCCM_adjusted = SCCM_logged × K</pre>
-<p>Inlet Brooks N2 uses the nitrogen-plate K. Inlet Brooks H2 uses the hydrogen-plate K. A logged reading below 0, or 9000 or higher, is dropped and is not multiplied. The results table column <strong>Inlet Brooks N2</strong> is that meter at the gas-left-reactor time (equation 5), after this multiplication.</p>
+<p>Inlet Brooks N2 uses the nitrogen-plate K. Inlet Brooks H2 uses the hydrogen-plate K. A logged reading below 0, or 9000 or higher, is dropped and is not multiplied. The two adjusted readings are then added. The results table column <strong>Inlet (SCCM)</strong> is that sum at the gas-left-reactor time (equation 5). A blank meter is left out of the sum. If both are blank, the cell is blank.</p>
+<pre>SCCM_inlet = SCCM_N2 × K_N2 + SCCM_H2 × K_H2</pre>
 <table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>SCCM_adjusted</code></td><td>Flow after the mixture factor</td><td>SCCM (standard cubic centimeters per minute)</td></tr><tr><td><code>SCCM_logged</code></td><td>What the Brooks channel logged, before K</td><td>SCCM</td></tr><tr><td><code>K</code></td><td>Mixture factor for that plate, from the formula below, at that sample’s time</td><td>—</td></tr><tr><td><code>0</code></td><td>Readings below this are treated as blank</td><td>SCCM</td></tr><tr><td><code>9000</code></td><td>Readings at or above this are treated as blank</td><td>SCCM</td></tr></tbody></table>
 <p>K is 100 divided by the sum of (each gas’s mol% divided by that gas’s sensor factor).</p>
 <pre>K = 100 / (H2 / f_H2 + CO / f_CO + CO2 / f_CO2 + CH4 / f_CH4 + N2 / f_N2)</pre>
@@ -1019,92 +1201,55 @@ t_left = t_injection − round(t_transit × 60)</pre>
 <pre>F_in = F_in_SCCM / 1000
 X = 100 × (F_in × y_feed − F_out × y_carbon / 100) / (F_in × y_feed)</pre>
 <p>A blank adjusted inlet, a blank outlet mass flow, or a feed with no carbon leaves the conversion blank.</p>
-<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>X</code></td><td>Carbon conversion</td><td>%</td></tr><tr><td><code>100</code></td><td>The leading 100 turns the fraction into a percent. The 100 under <code>y_carbon</code> turns mol% into a mole fraction.</td><td>— for the leading 100; mol% for the divisor</td></tr><tr><td><code>F_in</code></td><td>Adjusted inlet mass flow at exit, in the same flow unit as the outlet meter</td><td>SLPM</td></tr><tr><td><code>F_in_SCCM</code></td><td>Adjusted inlet mass flow at exit, Inlet Brooks N2 after K</td><td>SCCM</td></tr><tr><td><code>1000</code></td><td>SCCM in one SLPM</td><td>SCCM / SLPM</td></tr><tr><td><code>y_feed</code></td><td>Feed carbon mole fraction from equation 6</td><td>mol carbon / mol feed</td></tr><tr><td><code>F_out</code></td><td>Product-gas mass flow at the injection, nitrogen equivalent, the median from equation 3</td><td>SLPM</td></tr><tr><td><code>y_carbon</code></td><td>Carbon out from equation 6</td><td>mol%</td></tr><tr><td><code>F_in × y_feed</code></td><td>Carbon atoms entering, in SLPM</td><td>SLPM of carbon</td></tr><tr><td><code>F_out × y_carbon / 100</code></td><td>Carbon atoms leaving, in SLPM</td><td>SLPM of carbon</td></tr></tbody></table>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>X</code></td><td>Carbon conversion</td><td>%</td></tr><tr><td><code>100</code></td><td>The leading 100 turns the fraction into a percent. The 100 under <code>y_carbon</code> turns mol% into a mole fraction.</td><td>— for the leading 100; mol% for the divisor</td></tr><tr><td><code>F_in</code></td><td>Adjusted inlet mass flow at exit, in the same flow unit as the outlet meter</td><td>SLPM</td></tr><tr><td><code>F_in_SCCM</code></td><td>Adjusted inlet mass flow at exit, Inlet Brooks N2 after K plus Inlet Brooks H2 after K</td><td>SCCM</td></tr><tr><td><code>1000</code></td><td>SCCM in one SLPM</td><td>SCCM / SLPM</td></tr><tr><td><code>y_feed</code></td><td>Feed carbon mole fraction from equation 6</td><td>mol carbon / mol feed</td></tr><tr><td><code>F_out</code></td><td>Product-gas mass flow at the injection, nitrogen equivalent, the median from equation 3</td><td>SLPM</td></tr><tr><td><code>y_carbon</code></td><td>Carbon out from equation 6</td><td>mol%</td></tr><tr><td><code>F_in × y_feed</code></td><td>Carbon atoms entering, in SLPM</td><td>SLPM of carbon</td></tr><tr><td><code>F_out × y_carbon / 100</code></td><td>Carbon atoms leaving, in SLPM</td><td>SLPM of carbon</td></tr></tbody></table>
 <h2>8. Carbon balance</h2>
 <p>The balance chart plots carbon in and carbon out in SCCM of carbon, so the two lines share one axis. Carbon in uses the adjusted inlet in SCCM. Carbon out converts the outlet meter from SLPM and the carbon-out mol% into that same SCCM.</p>
 <pre>C_in = F_in_SCCM × y_feed
 C_out = F_out × 10 × y_carbon
 gap = C_in − C_out</pre>
 <p><code>10</code> is <code>1000 / 100</code>: 1000 SCCM per SLPM, divided by 100 mol% per mole fraction. So <code>F_out × 10 × y_carbon</code> is the same quantity as <code>F_out_SCCM × (y_carbon / 100)</code>.</p>
-<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>C_in</code></td><td>Carbon atoms entering</td><td>SCCM of carbon</td></tr><tr><td><code>F_in_SCCM</code></td><td>Adjusted inlet mass flow. The balance prefers the at-exit value. If that cell is blank it uses the injection-time Inlet Brooks N2.</td><td>SCCM</td></tr><tr><td><code>y_feed</code></td><td>Feed carbon mole fraction from equation 6</td><td>mol carbon / mol feed</td></tr><tr><td><code>C_out</code></td><td>Carbon atoms leaving</td><td>SCCM of carbon</td></tr><tr><td><code>F_out</code></td><td>Product-gas mass flow</td><td>SLPM</td></tr><tr><td><code>10</code></td><td><code>1000 SCCM/SLPM ÷ 100 mol%</code>. Turns SLPM × mol% into SCCM of carbon.</td><td>SCCM / (SLPM · mol%)</td></tr><tr><td><code>y_carbon</code></td><td>Carbon out</td><td>mol%</td></tr><tr><td><code>gap</code></td><td>Carbon in minus carbon out, shown on the balance readout</td><td>SCCM of carbon</td></tr></tbody></table>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>C_in</code></td><td>Carbon atoms entering</td><td>SCCM of carbon</td></tr><tr><td><code>F_in_SCCM</code></td><td>Adjusted inlet mass flow. The balance prefers the at-exit sum of both Brooks meters. If that cell is blank it uses the sum of the two injection-time readings.</td><td>SCCM</td></tr><tr><td><code>y_feed</code></td><td>Feed carbon mole fraction from equation 6</td><td>mol carbon / mol feed</td></tr><tr><td><code>C_out</code></td><td>Carbon atoms leaving</td><td>SCCM of carbon</td></tr><tr><td><code>F_out</code></td><td>Product-gas mass flow</td><td>SLPM</td></tr><tr><td><code>10</code></td><td><code>1000 SCCM/SLPM ÷ 100 mol%</code>. Turns SLPM × mol% into SCCM of carbon.</td><td>SCCM / (SLPM · mol%)</td></tr><tr><td><code>y_carbon</code></td><td>Carbon out</td><td>mol%</td></tr><tr><td><code>gap</code></td><td>Carbon in minus carbon out, shown on the balance readout</td><td>SCCM of carbon</td></tr></tbody></table>
 <h2>9. Straight line on the carbon-conversion chart</h2>
-<p>Points are grouped by adjusted inlet mass flow, rounded to the nearest 100 SCCM. Each group with at least two points gets an ordinary least-squares line. Temperature is x. Carbon conversion is y.</p>
+<p>Points are grouped by adjusted inlet mass flow into one, two, or three bands. Two bands are the low flow and the high flow. Three bands add a middle flow. The bands are chosen again from the points on the chart every time those points are redrawn, including after a change to the calibration curve, the feed gas, or the Brooks K values.</p>
+<p>The points are sorted by adjusted inlet mass flow. A two-band split and a three-band split are both tried. Each candidate is the split with the smallest within-band sum of squared deviations from that band’s mean, and every band in the candidate has at least two points. A candidate is kept only when every cut has a gap of at least 80 SCCM between the highest flow on the low side and the lowest flow on the high side. The chart uses the candidate with more bands. If neither candidate has that gap, all of the points stay in one band. Each band is named by its median flow, rounded to the nearest 10 SCCM.</p>
+<p>Each band with at least two points gets an ordinary least-squares line. Temperature is x. Carbon conversion is y.</p>
 <pre>m = (n × Σ(x y) − Σx × Σy) / (n × Σ(x²) − (Σx)²)
 b = (Σy − m × Σx) / n
 y = m x + b</pre>
 <p>The line is drawn from the lowest temperature in that group to the highest. A denominator within 1×10⁻⁹ of zero means the temperatures do not vary, and that group gets no line.</p>
-<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>y</code></td><td>Carbon conversion on the fitted line</td><td>%</td></tr><tr><td><code>x</code></td><td>Reactor Temp at exit</td><td>°C</td></tr><tr><td><code>m</code></td><td>Slope of the fitted line</td><td>% / °C</td></tr><tr><td><code>b</code></td><td>Intercept of the fitted line, the conversion the line gives at 0 °C</td><td>%</td></tr><tr><td><code>n</code></td><td>Number of injections in that flow group</td><td>count</td></tr><tr><td><code>Σx</code></td><td>Sum of the exit temperatures in the group</td><td>°C</td></tr><tr><td><code>Σy</code></td><td>Sum of the carbon conversions in the group</td><td>%</td></tr><tr><td><code>Σ(x y)</code></td><td>Sum of temperature times conversion</td><td>°C · %</td></tr><tr><td><code>Σ(x²)</code></td><td>Sum of temperature squared</td><td>°C²</td></tr><tr><td><code>100</code></td><td>Flow groups are round(SCCM / 100) × 100</td><td>SCCM</td></tr><tr><td><code>2</code></td><td>A group needs at least this many points before a line is fit</td><td>count</td></tr><tr><td><code>1×10⁻⁹</code></td><td>Below this absolute denominator, the fit is skipped</td><td>°C²</td></tr></tbody></table>
+<table class="eq"><thead><tr><th>Symbol or number</th><th>What it is</th><th>Units</th></tr></thead><tbody><tr><td><code>y</code></td><td>Carbon conversion on the fitted line</td><td>%</td></tr><tr><td><code>x</code></td><td>Reactor Temp at exit</td><td>°C</td></tr><tr><td><code>m</code></td><td>Slope of the fitted line</td><td>% / °C</td></tr><tr><td><code>b</code></td><td>Intercept of the fitted line, the conversion the line gives at 0 °C</td><td>%</td></tr><tr><td><code>n</code></td><td>Number of injections in that flow group</td><td>count</td></tr><tr><td><code>Σx</code></td><td>Sum of the exit temperatures in the group</td><td>°C</td></tr><tr><td><code>Σy</code></td><td>Sum of the carbon conversions in the group</td><td>%</td></tr><tr><td><code>Σ(x y)</code></td><td>Sum of temperature times conversion</td><td>°C · %</td></tr><tr><td><code>Σ(x²)</code></td><td>Sum of temperature squared</td><td>°C²</td></tr><tr><td><code>3</code></td><td>Most flow bands on the chart. Two bands when the flows separate into low and high. Three when a middle band is also separate.</td><td>count</td></tr><tr><td><code>80</code></td><td>Smallest gap between the highest flow in one band and the lowest flow in the next band</td><td>SCCM</td></tr><tr><td><code>10</code></td><td>A band is named by its median flow, round(SCCM / 10) × 10</td><td>SCCM</td></tr><tr><td><code>2</code></td><td>A group needs at least this many points before a line is fit</td><td>count</td></tr><tr><td><code>1×10⁻⁹</code></td><td>Below this absolute denominator, the fit is skipped</td><td>°C²</td></tr></tbody></table>
 </section>
 <section id="info" hidden>
-  <h2>Real-time files</h2>
-  <p class="cal-note">These folders are read on every refresh. Change points the program at a different folder.</p>
-  <div class="path-row">
-    <div>
-      <div>SpecView</div>
-      <div class="cal-note">*.LOG, and livelog.csv</div>
-    </div>
-    <code id="path-specview"></code>
-    <div class="path-actions">
-      <button type="button" data-key="specview" data-act="change">Change</button>
-      <button type="button" data-key="specview" data-act="cancel" hidden>Cancel</button>
-    </div>
-  </div>
-  <div class="path-row">
-    <div>
-      <div>Cole-Parmer outlet meter</div>
-      <div class="cal-note">flowlog-*.log</div>
-    </div>
-    <code id="path-cole"></code>
-    <div class="path-actions">
-      <button type="button" data-key="cole" data-act="change">Change</button>
-      <button type="button" data-key="cole" data-act="cancel" hidden>Cancel</button>
-    </div>
-  </div>
-  <div class="path-row">
-    <div>
-      <div>TotalChrom GC</div>
-      <div class="cal-note">datafile_*.rst</div>
-    </div>
-    <code id="path-gc"></code>
-    <div class="path-actions">
-      <button type="button" data-key="gc" data-act="change">Change</button>
-      <button type="button" data-key="gc" data-act="cancel" hidden>Cancel</button>
-    </div>
-  </div>
-  <p id="path-status" class="cal-note"></p>
-
-  <h2>Calibration inputs</h2>
-  <p class="cal-note">Run-variable JSON files are saved and loaded from this folder.</p>
-  <div class="path-row">
-    <div>Calibration inputs</div>
+  <h2>Run variables</h2>
+  <p class="cal-note">This folder holds the saved run: calibration, feed gas, and labeled injections. Save calibration and Save feedgas write that file.</p>
+  <div class="path-row path-fixed">
+    <div>Run variables</div>
     <code id="path-calibration"></code>
-    <div class="path-actions">
-      <button type="button" data-key="calibration" data-act="change">Change</button>
-      <button type="button" data-key="calibration" data-act="cancel" hidden>Cancel</button>
-    </div>
   </div>
 
   <h2>Injection table</h2>
-      <p class="cal-note">Download all results writes this file and also puts a dated copy in the zip.</p>
-  <div class="path-row">
+  <p class="cal-note">Download all results keeps a copy of the results table here. The zip you download also has a dated copy.</p>
+  <div class="path-row path-fixed">
     <div>Injection table</div>
     <code id="path-injectionTable"></code>
-    <div class="path-actions">
-      <button type="button" data-key="injectionTable" data-act="change">Change</button>
-      <button type="button" data-key="injectionTable" data-act="cancel" hidden>Cancel</button>
-    </div>
   </div>
 
-  <h2>Report a ticket</h2>
+  <h2>Send a Request</h2>
+  <p class="cal-note">Let us know of an issue, comment or idea. This will send an email to the developer team. Include your email so we can get back to you.</p>
   <form id="ticket-form">
     <label class="field-label" for="ticket-email">Your email</label>
     <input id="ticket-email" type="email" required autocomplete="email" placeholder="you@example.com" aria-label="Your email">
-    <label class="field-label" for="ticket-message">issues, comments or ideas?</label>
-    <textarea id="ticket-message" required aria-label="issues, comments or ideas?"></textarea>
-    <label class="field-label" for="ticket-files">Screenshots or files</label>
+    <label class="field-label" for="ticket-message">Issues, comments or ideas?</label>
+    <textarea id="ticket-message" required aria-label="Issues, comments or ideas?"></textarea>
     <input id="ticket-files" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,.pdf,.txt,.csv,.log" hidden>
-    <button type="button" id="ticket-add-file">Add a screenshot or file</button>
-    <p class="cal-note">Paste a screenshot into this form, or choose a file. Up to 4 files, 3 MB each.</p>
+    <div class="ticket-attach">
+      <button type="button" id="ticket-add-file" aria-label="Add a screenshot or file">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+        </svg>
+      </button>
+      <p class="cal-note">Paste a screenshot into this form, or choose a file. Up to 4 files, 3 MB each.</p>
+    </div>
     <ul id="ticket-file-list" class="ticket-files"></ul>
     <p id="ticket-status" class="cal-note"></p>
     <div class="ticket-actions">
@@ -1126,7 +1271,9 @@ if (PUBLIC) {
     img.src = ROOT + img.getAttribute("src");
   });
   document.querySelectorAll("#cal input, #cal textarea, #inputs input, #inputs textarea").forEach((el) => {
-    el.readOnly = true;
+    if (el.type === "hidden") return;
+    if (el.type === "range") el.disabled = true;
+    else el.readOnly = true;
   });
   document.querySelectorAll("#cal select, #inputs select").forEach((el) => { el.disabled = true; });
 }
@@ -1193,12 +1340,55 @@ function fmtTime(ms, withSeconds) {
   const clock = h + ":" + p(d.getMinutes()) + (withSeconds ? ":" + p(d.getSeconds()) : "");
   return clock + " " + ampm;
 }
+function fmtHourMark(ms) {
+  const d = new Date(ms);
+  let h = d.getHours();
+  const ap = h >= 12 ? "p" : "a";
+  h = h % 12 || 12;
+  return h + ap;
+}
+function hourMarks(plot0, plot1) {
+  const cursor = new Date(plot0);
+  cursor.setMinutes(0, 0, 0);
+  if (cursor.getTime() < plot0) cursor.setHours(cursor.getHours() + 1);
+  const marks = [];
+  while (cursor.getTime() <= plot1 + 1 && marks.length < 48) {
+    marks.push(cursor.getTime());
+    cursor.setHours(cursor.getHours() + 1);
+  }
+  return marks;
+}
+function drawTimeAxis(ctx, X, plot0, plot1, y, canvasW) {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  if (!document.body.classList.contains("public-mobile")) {
+    const span = Math.max(1, plot1 - plot0);
+    for (let g = 0; g <= 6; g++) ctx.fillText(fmtTime(plot0 + span * (g / 6)), X(plot0 + span * (g / 6)), y);
+    return;
+  }
+  const gap = 6;
+  const marks = hourMarks(plot0, plot1).map((ms) => {
+    const label = fmtHourMark(ms);
+    const x = X(ms);
+    const half = ctx.measureText(label).width / 2;
+    const hour = new Date(ms).getHours();
+    return { ms, label, x, half, anchor: hour === 0 || hour === 12 };
+  }).filter((m) => m.x - m.half >= 2 && m.x + m.half <= canvasW - 2);
+  const placed = [];
+  function fits(m) {
+    return placed.every((p) => m.x + m.half + gap <= p.x - p.half || p.x + p.half + gap <= m.x - m.half);
+  }
+  marks.filter((m) => m.anchor).forEach((m) => { if (fits(m)) placed.push(m); });
+  marks.filter((m) => !m.anchor).forEach((m) => { if (fits(m)) placed.push(m); });
+  placed.sort((a, b) => a.ms - b.ms).forEach((m) => ctx.fillText(m.label, m.x, y));
+}
 function fmtSlider(ms) {
   const d = new Date(ms);
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return months[d.getMonth()] + " " + d.getDate() + ", " + fmtTime(ms);
 }
 function dataEndSec() {
+  if (!data || !data.times || !data.times.length) return 0;
   return data.times[data.times.length - 1];
 }
 function setWindowFromKey() {
@@ -1252,7 +1442,7 @@ function viewBounds() {
   return [origin + win0 * 1000, origin + win1 * 1000];
 }
 function isBrooksInlet(s) {
-  return s.group === "inlet" && (s.name === "Inlet Brooks N2" || s.name === "Inlet Brooks H2" || s.name.startsWith("Inlet Brooks N2 /") || s.name.startsWith("Inlet Brooks H2 /"));
+  return s.group === "inlet" && seriesParts(s).some((n) => n === "Inlet Brooks N2" || n === "Inlet Brooks H2" || n === "Inlet Brooks N2 setpoint" || n === "Inlet Brooks H2 setpoint");
 }
 function brooksUnused(s) {
   if (!isBrooksInlet(s)) return false;
@@ -1262,7 +1452,8 @@ function brooksUnused(s) {
     const v = ys[i];
     if (v != null && v > peak) peak = v;
   }
-  return peak < 5;
+  const floor = seriesParts(s).some((n) => n === "Inlet Brooks N2 setpoint" || n === "Inlet Brooks H2 setpoint") ? 10 : 5;
+  return peak < floor;
 }
 function seriesIn(group) {
   return data.series.filter((s) => effectiveGroup(s) === group && !brooksUnused(s) && !isReactorTrace(s));
@@ -1321,22 +1512,36 @@ function isReactorTrace(s) {
   return isReactorTemp(s) || isReactorPress(s);
 }
 function chartPad(group) {
-  return group === "reactor"
-    ? { l: 72, r: 64, t: 20, b: 34 }
-    : { l: 72, r: 40, t: 16, b: 34 };
+  if (group === "reactor") return { l: 86, r: 78, t: 18, b: 34 };
+  if (group === "gas") return { l: 88, r: 40, t: 16, b: 34 };
+  return { l: 72, r: 40, t: 16, b: 34 };
+}
+function axisTitle(ctx, text, x, y, turn) {
+  ctx.save();
+  ctx.fillStyle = "#e7e5e4";
+  ctx.font = 'bold 14px "Segoe UI", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
 }
 function legendName(s) {
   const labels = {
     "Reactor": "Reactor Temp",
     "Reactor setpoint": "Temp Setpoint",
     "reactor pressure": "Reactor Pressure",
-    "Pressure setpoint": "Pressure Setpoint"
+    "Pressure setpoint": "Pressure Setpoint",
+    "Inlet Brooks N2 setpoint": "Inlet N2 Setpoint",
+    "Inlet Brooks H2 setpoint": "Inlet H2 Setpoint"
   };
   return seriesParts(s).map((n) => labels[n] || n).join(" / ");
 }
 
 function draw() {
   if (!data) return;
+  fitConversionChart();
   const start = parseLocal(data.start).getTime();
   const [x0, x1] = viewBounds();
   syncSliders();
@@ -1421,20 +1626,16 @@ function draw() {
         ctx.textAlign = "right";
       }
     }
+    const axisMid = pad.t + ih / 2;
     if (dual) {
-      ctx.save();
-      ctx.font = '12px "Segoe UI", sans-serif';
-      ctx.fillStyle = "#a8a29e";
-      ctx.textBaseline = "bottom";
-      ctx.textAlign = "left";
-      ctx.fillText("°C", pad.l, pad.t - 2);
-      ctx.textAlign = "right";
-      ctx.fillText(pressUnit, w - pad.r, pad.t - 2);
-      ctx.restore();
+      axisTitle(ctx, "Temp [C]", 14, axisMid, -Math.PI / 2);
+      axisTitle(ctx, "Pressure [" + pressUnit.toUpperCase() + "]", w - 14, axisMid, Math.PI / 2);
+    } else if (group === "gas") {
+      axisTitle(ctx, "Flow [" + flowUnit.toUpperCase() + "]", 14, axisMid, -Math.PI / 2);
     }
 
     if (!section.closest("#phone-feeds")) {
-      ctx.strokeStyle = "rgba(253, 186, 116, 0.55)";
+      ctx.strokeStyle = "#d6d3d1";
       ctx.setLineDash([3, 3]);
       data.injections.forEach((inj) => {
         const ms = start + inj.t * 1000;
@@ -1448,7 +1649,7 @@ function draw() {
       ctx.setLineDash([]);
     }
     if (section.dataset.first) {
-      ctx.fillStyle = "#fdba74";
+      ctx.fillStyle = "#d6d3d1";
       ctx.font = '11px "Segoe UI", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
@@ -1458,7 +1659,7 @@ function draw() {
         if (ms < plot0 || ms > plot1) return;
         const x = X(ms);
         if (x - lastLabel < 18) return;
-        ctx.fillText(String(inj.n), x, pad.t + 11);
+        ctx.fillText(String(inj.n), x, pad.t - 3);
         lastLabel = x;
       });
     }
@@ -1502,13 +1703,7 @@ function draw() {
 
     ctx.fillStyle = "#e7e5e4";
     ctx.font = 'bold 14px "Segoe UI", sans-serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    const ticks = 6;
-    for (let g = 0; g <= ticks; g++) {
-      const ms = plot0 + plotSpan * (g / ticks);
-      ctx.fillText(fmtTime(ms), X(ms), pad.t + ih + 8);
-    }
+    drawTimeAxis(ctx, X, plot0, plot1, pad.t + ih + 8, w);
 
     if (hoverX != null && hoverX >= plot0 && hoverX <= plot1) {
       ctx.strokeStyle = "#e7e5e4";
@@ -1572,7 +1767,6 @@ function readout(ms) {
   });
 }
 
-const VIEW_KEY = "minipilotView";
 let mobileOn = false;
 let phoneTab = "conversion";
 function detectPhone() {
@@ -1582,34 +1776,34 @@ function detectPhone() {
   if (window.matchMedia("(pointer: coarse) and (max-width: 1024px)").matches) return true;
   return false;
 }
-function readView() {
-  let stored = null;
-  try { stored = localStorage.getItem(VIEW_KEY); } catch (err) { /* private mode */ }
-  if (stored === "mobile" || stored === "desktop") return stored;
-  return detectPhone() ? "mobile" : "desktop";
-}
-function paintViewToggle() {
-  const mode = document.body.classList.contains("public-mobile") ? "mobile" : "desktop";
-  document.querySelectorAll("#view-mode button").forEach((b) => {
-    const on = b.dataset.view === mode;
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-pressed", on ? "true" : "false");
-  });
-}
 function applyMobile() {
   if (!PUBLIC) return false;
-  const on = readView() === "mobile";
+  const on = detectPhone();
   document.body.classList.toggle("public-mobile", on);
-  paintViewToggle();
   const changed = on !== mobileOn;
   mobileOn = on;
+  if (on) {
+    const active = document.querySelector(".tabs button.on");
+    const allowed = active && (active.id === "tab-trend" || active.id === "tab-analysis" || active.id === "tab-cal");
+    if (!allowed) showTab("trend");
+  }
   return changed;
 }
-function setView(mode) {
-  if (!PUBLIC) return;
-  try { localStorage.setItem(VIEW_KEY, mode); } catch (err) { /* private mode */ }
-  if (applyMobile() && data) render();
-  else paintViewToggle();
+let analysisActionsHome = null;
+function placeAnalysisActions() {
+  const box = document.querySelector(".analysis-actions");
+  const rule = document.querySelector(".header-rule");
+  const topbar = document.querySelector(".topbar");
+  if (!box || !rule || !topbar) return;
+  if (!analysisActionsHome) analysisActionsHome = box.parentElement;
+  const publicDesktop = document.body.classList.contains("public-view") && !document.body.classList.contains("public-mobile");
+  const showing = publicDesktop && !document.getElementById("analysis").hidden;
+  box.style.top = "";
+  if (showing) {
+    if (box.previousElementSibling !== rule) rule.insertAdjacentElement("afterend", box);
+    return;
+  }
+  if (analysisActionsHome && box.parentElement !== analysisActionsHome) analysisActionsHome.appendChild(box);
 }
 function showPhoneTab(name) {
   phoneTab = name;
@@ -1666,12 +1860,6 @@ function renderPhoneFeeds() {
   });
 }
 function render() {
-  if (document.body.classList.contains("public-mobile")) {
-    renderPhoneFeeds();
-    showPhoneTab(phoneTab);
-    fillAnalysis();
-    return;
-  }
   const host = document.getElementById("charts");
   const present = [];
   if (reactorSeries().length) present.push(["reactor", "Reactor temperature and pressure", ""]);
@@ -1734,6 +1922,15 @@ function render() {
       };
       legend.appendChild(b);
     });
+    if (g === "reactor") {
+      const mark = document.createElement("span");
+      const sw = document.createElement("span");
+      sw.className = "swatch dash";
+      sw.style.borderTopColor = "#d6d3d1";
+      mark.appendChild(sw);
+      mark.appendChild(document.createTextNode("GC injection times"));
+      legend.appendChild(mark);
+    }
     section.appendChild(legend);
     if (g === "gas") {
       const note = document.createElement("p");
@@ -1804,7 +2001,18 @@ function glowActive() {
   return alive;
 }
 
+function fitConversionChart() {
+  const section = document.getElementById("analysis");
+  const table = document.getElementById("analysis-table");
+  const canvas = document.getElementById("conversion-canvas");
+  if (!section || !table || !canvas) return;
+  const side = section.classList.contains("side-chart") && !section.hidden && table.offsetHeight > 40
+    && !document.body.classList.contains("public-mobile");
+  canvas.style.height = side ? table.offsetHeight + "px" : "";
+}
+
 function paintConversion() {
+  fitConversionChart();
   const canvas = document.getElementById("conversion-canvas");
   if (!canvas || canvas.clientWidth < 2) return;
   const dpr = window.devicePixelRatio || 1;
@@ -1940,20 +2148,83 @@ function linFit(group) {
   return { slope, intercept: (sy - slope * sx) / n };
 }
 
+function flowMedian(xs) {
+  const n = xs.length;
+  const mid = Math.floor(n / 2);
+  if (n % 2) return xs[mid];
+  return (xs[mid - 1] + xs[mid]) / 2;
+}
+
+function flowBandCost(xs, i, j) {
+  const n = j - i;
+  if (n <= 0) return 0;
+  let sum = 0, sumSq = 0;
+  for (let k = i; k < j; k++) {
+    sum += xs[k];
+    sumSq += xs[k] * xs[k];
+  }
+  const ss = sumSq - (sum * sum) / n;
+  return ss < 0 ? 0 : ss;
+}
+
+function flowBandCuts(xs) {
+  const n = xs.length;
+  const parts = { 1: [0, n] };
+  if (n >= 4) {
+    let best = Infinity, cuts = null;
+    for (let a = 2; a <= n - 2; a++) {
+      const c = flowBandCost(xs, 0, a) + flowBandCost(xs, a, n);
+      if (c < best) { best = c; cuts = [0, a, n]; }
+    }
+    parts[2] = cuts;
+  }
+  if (n >= 6) {
+    let best = Infinity, cuts = null;
+    for (let a = 2; a <= n - 4; a++) {
+      const left = flowBandCost(xs, 0, a);
+      for (let b = a + 2; b <= n - 2; b++) {
+        const c = left + flowBandCost(xs, a, b) + flowBandCost(xs, b, n);
+        if (c < best) { best = c; cuts = [0, a, b, n]; }
+      }
+    }
+    parts[3] = cuts;
+  }
+  return parts;
+}
+
+function flowBandsSeparated(xs, cuts) {
+  for (let i = 0; i < cuts.length - 2; i++) {
+    const below = xs[cuts[i + 1] - 1];
+    const above = xs[cuts[i + 1]];
+    if (above - below < 80) return false;
+  }
+  return true;
+}
+
+function flowBandName(median, medians) {
+  const ten = Math.round(median / 10) * 10;
+  const shared = medians.some((v) => v !== median && Math.round(v / 10) * 10 === ten);
+  return shared ? Math.round(median) : ten;
+}
+
 function flowBands(pts) {
-  const groups = new Map();
-  pts.forEach((p) => {
-    const sccm = Math.round(Number(p.feed) / 100) * 100;
-    if (!groups.has(sccm)) groups.set(sccm, []);
-    groups.get(sccm).push(p);
-  });
-  const keys = [...groups.keys()].sort((a, b) => a - b);
-  const lo = keys[0];
-  const hi = keys[keys.length - 1];
-  return keys.map((sccm) => ({
-    name: sccm,
-    color: !keys.length || hi <= lo ? flowColor(0.5) : flowColor((sccm - lo) / (hi - lo)),
-    pts: groups.get(sccm)
+  const sorted = pts.filter((p) => Number.isFinite(Number(p.feed))).slice()
+    .sort((a, b) => Number(a.feed) - Number(b.feed));
+  if (!sorted.length) return [];
+  const xs = sorted.map((p) => Number(p.feed));
+  const parts = flowBandCuts(xs);
+  let cuts = parts[1];
+  if (parts[2] && flowBandsSeparated(xs, parts[2])) cuts = parts[2];
+  if (parts[3] && flowBandsSeparated(xs, parts[3])) cuts = parts[3];
+  const groups = [];
+  for (let i = 0; i < cuts.length - 1; i++) groups.push(sorted.slice(cuts[i], cuts[i + 1]));
+  const medians = groups.map((g) => flowMedian(g.map((p) => Number(p.feed))));
+  const lo = medians[0];
+  const hi = medians[medians.length - 1];
+  return groups.map((group, i) => ({
+    name: flowBandName(medians[i], medians),
+    color: hi <= lo ? flowColor(0.5) : flowColor((medians[i] - lo) / (hi - lo)),
+    pts: group
   }));
 }
 
@@ -2083,8 +2354,39 @@ function paintKeyBox(ctx, rows, dots, lines, pad, iw, ih, place) {
   ctx.restore();
 }
 
+function showConversionKey(rows) {
+  const host = document.getElementById("conversion-key");
+  if (!host) return;
+  const mobile = document.body.classList.contains("public-mobile");
+  if (!mobile || !rows.length) {
+    if (!host.hidden) {
+      host.hidden = true;
+      host.replaceChildren();
+      delete host.dataset.sig;
+    }
+    return;
+  }
+  const sig = rows.map((row) => row.color + "|" + row.text).join("\n");
+  if (host.dataset.sig === sig && !host.hidden) return;
+  host.dataset.sig = sig;
+  host.hidden = false;
+  host.replaceChildren();
+  rows.forEach((row) => {
+    const item = document.createElement("span");
+    const sw = document.createElement("i");
+    sw.style.background = row.color;
+    item.appendChild(sw);
+    item.appendChild(document.createTextNode(row.text));
+    host.appendChild(item);
+  });
+}
 function paintConversionKeys(ctx, bands, pts, pad, iw, ih, X, Y) {
   const rows = conversionKeyRows(bands);
+  if (document.body.classList.contains("public-mobile")) {
+    showConversionKey(rows);
+    return;
+  }
+  showConversionKey([]);
   const lines = [];
   bands.forEach((band) => {
     const fit = linFit(band.pts);
@@ -2261,9 +2563,29 @@ function drawConversion(ctx, w, h) {
   paintConversionKeys(ctx, bands, pts, pad, iw, ih, X, Y);
 }
 
+const LINE_COLORS = {
+  "Reactor": "#c084fc",
+  "Reactor setpoint": "#f87171",
+  "reactor pressure": "#fb923c",
+  "Pressure setpoint": "#facc15",
+  "Inlet Brooks N2": "#4ade80",
+  "Inlet Brooks N2 setpoint": "#bbf7d0",
+  "Inlet Brooks H2": "#60a5fa",
+  "Inlet Brooks H2 setpoint": "#bae6fd",
+  "Outlet ColePalmer Mass Flow": "#2dd4bf"
+};
+function seriesColor(s) {
+  const parts = seriesParts(s);
+  for (let i = 0; i < parts.length; i++) {
+    if (LINE_COLORS[parts[i]]) return LINE_COLORS[parts[i]];
+  }
+  return "";
+}
 function colorize() {
   const count = {};
   data.series.forEach((s) => {
+    const fixed = seriesColor(s);
+    if (fixed) { s.color = fixed; return; }
     const g = effectiveGroup(s);
     const i = count[g] || 0;
     count[g] = i + 1;
@@ -2290,6 +2612,12 @@ function statusLine() {
   }
   const fresh = linkFresh();
   dot.hidden = !fresh;
+  if (!data.times || data.times.length === 0 || data.samples === 0) {
+    label.textContent = "Waiting for today's samples. Earlier runs stay off this page.";
+    startLine.hidden = true;
+    startLine.textContent = "";
+    return;
+  }
   const start = parseLocal(data.start);
   label.textContent = "Plotting live samples from the lab.";
   startLine.hidden = false;
@@ -2306,24 +2634,11 @@ async function refreshPoints() {
     if (res.ok) {
       const points = await res.json();
       convPoints = points;
-      resultsCalculated = true;
       const fresh = noteFreshPoints(points);
       if (fresh.length) celebrateFresh(fresh);
     }
     fillAnalysis();
   } catch (err) { /* keep the last points */ }
-}
-
-function feedSubtitle() {
-  const parts = [];
-  [["H2", "feed-h2"], ["CO", "feed-co"], ["CO2", "feed-co2"], ["CH4", "feed-ch4"], ["N2", "feed-n2"]].forEach(([name, id]) => {
-    const v = document.getElementById(id).value.trim();
-    if (v !== "") parts.push(name + " " + v + "%");
-  });
-  extraGases().forEach((g) => {
-    if (g.name) parts.push(g.name + " " + (g.percent == null ? "" : g.percent) + "%");
-  });
-  return "Feed gas: " + (parts.length ? parts.join(", ") : "—");
 }
 
 function pointKey(p) { return p.when || p.file; }
@@ -2397,13 +2712,9 @@ function drawBalance(ctx, w, h) {
     ctx.fillStyle = "#a8a29e";
     ctx.fillText(v.toFixed(0), pad.l - 6, y);
   }
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  for (let g = 0; g <= 6; g++) {
-    const ms = xLo + (xHi - xLo) * (g / 6);
-    ctx.fillStyle = "#a8a29e";
-    ctx.fillText(fmtTime(ms), X(ms), pad.t + ih + 8);
-  }
+  ctx.fillStyle = "#a8a29e";
+  ctx.font = '11px "Segoe UI", sans-serif';
+  drawTimeAxis(ctx, X, xLo, xHi, pad.t + ih + 8, w);
   ctx.save();
   ctx.translate(14, pad.t + ih / 2);
   ctx.rotate(-Math.PI / 2);
@@ -2551,10 +2862,11 @@ function setAnalysisHead(consolidated) {
   const head = table ? table.querySelector("thead tr") : null;
   if (!head) return;
   table.classList.toggle("is-consolidated", consolidated);
+  document.getElementById("analysis").classList.toggle("side-chart", consolidated);
   head.replaceChildren();
   const labels = consolidated
-    ? ["Reactor Pressure (psi)", "Reactor Temp (°C)", "Inlet Brooks N2 (SCCM)", "Carbon conversion (%)"]
-    : ["Hide", "Injection", "Reactor Temp (°C)", "Reactor Pressure (psi)", "Inlet Brooks N2 (SCCM)", "Carbon conversion (%)"];
+    ? ["Reactor Pressure (psi)", "Reactor Temp (°C)", "Inlet (SCCM)", "Carbon conversion (%)"]
+    : ["Hide", "Injection", "Reactor Temp (°C)", "Reactor Pressure (psi)", "Inlet (SCCM)", "Carbon conversion (%)"];
   labels.forEach((text, i) => {
     const th = document.createElement("th");
     if (consolidated && (i === 0 || i === 1)) th.className = "range";
@@ -2718,7 +3030,7 @@ function fillCalibration() {
     tdPick.className = "use";
     const sel = document.createElement("select");
     sel.setAttribute("aria-label", "Cal gas for " + shortWhen(p.when || ""));
-    [["", "—"], ["A", calGasName("A")], ["B", calGasName("B")], ["C", calGasName("C")], ["remove", "Remove"]].forEach(([value, text]) => {
+    [["", "—"], ["A", calGasName("A")], ["B", calGasName("B")], ["C", calGasName("C")], ["remove", "Hide"]].forEach(([value, text]) => {
       const opt = document.createElement("option");
       opt.value = value;
       opt.textContent = text;
@@ -2901,8 +3213,6 @@ function drawCalCurve() {
 }
 
 function fillAnalysis() {
-  const note = document.getElementById("analysis-feed");
-  if (note) note.textContent = feedSubtitle();
   const body = document.querySelector("#analysis-table tbody");
   if (!body) return;
   const rows = (convPoints || []).slice().sort((a, b) => String(a.when).localeCompare(String(b.when)));
@@ -2928,6 +3238,7 @@ function fillAnalysis() {
   fillCalibration();
   paintCalSlopes();
   paintAnalysisCalibration();
+  fitConversionChart();
 }
 
 function drawSnapshot() {
@@ -2949,6 +3260,7 @@ async function refreshPublic() {
   if (!res.ok) throw new Error("The public snapshot is not available (" + res.status + ")");
   const snap = await res.json();
   liveLink = snap;
+  if (typeof snap.notes === "string") applyRemoteNotes(snap.notes);
   if (!snap.trend) {
     data = null;
     convPoints = [];
@@ -2977,6 +3289,13 @@ async function refreshLocal() {
   if (!res.ok) throw new Error("The lab server did not return the trend (" + res.status + ")");
   data = await res.json();
   await refreshPoints();
+  try {
+    const notesRes = await fetch("/api/lab-notes", { cache: "no-store" });
+    if (notesRes.ok) {
+      const notesBody = await notesRes.json();
+      if (notesBody && typeof notesBody.content === "string") applyRemoteNotes(notesBody.content);
+    }
+  } catch (err) { /* keep the notes already on the page */ }
   drawSnapshot();
 }
 async function refresh() {
@@ -2989,11 +3308,6 @@ async function refresh() {
   }
 }
 
-document.getElementById("view-mode").addEventListener("click", (ev) => {
-  const b = ev.target.closest("button[data-view]");
-  if (!b) return;
-  setView(b.dataset.view);
-});
 document.getElementById("phone").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-phone-tab]");
   if (!b) return;
@@ -3035,12 +3349,28 @@ window.addEventListener("resize", () => {
   if (applyMobile() && data) render();
   else draw();
   drawCalCurve();
+  placeAnalysisActions();
 });
+window.addEventListener("scroll", () => placeAnalysisActions(), { passive: true });
 
 const VAR_IDS = [
   "cal-co-m","cal-co-b","cal-co2-m","cal-co2-b","cal-ch4-m","cal-ch4-b","cal-h2-m","cal-h2-b",
-  "feed-h2","feed-co","feed-co2","feed-ch4","feed-n2","run-name"
+  "feed-h2","feed-co","feed-co2","feed-ch4","feed-n2"
 ];
+const FEED_TRASH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+function feedTrashButton(label) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "feed-trash";
+  button.setAttribute("aria-label", label);
+  button.innerHTML = FEED_TRASH_SVG;
+  return button;
+}
+function standardFeedGas(name) {
+  const key = String(name || "").trim().toLowerCase();
+  if (key === "methane") return "ch4";
+  return ["h2", "co", "co2", "ch4", "n2"].indexOf(key) >= 0 ? key : "";
+}
 function extraGases() {
   return [...document.querySelectorAll("#feed-extras .feed-extra")].map((row) => {
     const name = row.querySelector(".feed-extra-name").value.trim();
@@ -3051,6 +3381,19 @@ function extraGases() {
 }
 function clearExtraGases() {
   document.getElementById("feed-extras").replaceChildren();
+}
+function rememberFeed() {
+  feedCheck();
+  localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+  clearTimeout(pointTimer);
+  pointTimer = setTimeout(() => refresh(), 400);
+}
+function dropFeedLine(gas) {
+  const input = document.getElementById("feed-" + gas);
+  const row = document.querySelector('#feed-lines .feed-line[data-gas="' + gas + '"]');
+  if (input) input.value = "0";
+  if (row) row.hidden = true;
+  rememberFeed();
 }
 function addFeedGas(name, percent) {
   const row = document.createElement("div");
@@ -3067,14 +3410,23 @@ function addFeedGas(name, percent) {
   pctIn.className = "feed-extra-pct";
   pctIn.setAttribute("aria-label", "Added gas percent");
   pctIn.value = percent == null ? "" : percent;
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.textContent = "Remove";
+  const remove = feedTrashButton("Remove " + (name || "gas"));
   remove.addEventListener("click", () => {
     row.remove();
-    feedCheck();
-    localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
+    rememberFeed();
   });
+  nameIn.addEventListener("change", () => {
+    const key = standardFeedGas(nameIn.value);
+    const standard = key && document.querySelector('#feed-lines .feed-line[data-gas="' + key + '"]');
+    if (!standard || !standard.hidden) return;
+    const input = document.getElementById("feed-" + key);
+    input.value = pctIn.value.trim();
+    standard.hidden = false;
+    row.remove();
+    rememberFeed();
+    input.focus();
+  });
+  [nameIn, pctIn].forEach((el) => el.addEventListener("input", () => rememberFeed()));
   row.append(nameIn, pctIn, remove);
   document.getElementById("feed-extras").appendChild(row);
   return nameIn;
@@ -3208,23 +3560,19 @@ async function saveCalibration() {
   const previousSig = calibrationSavedSig;
   calibrationUpdated = new Date().toISOString();
   calibrationSavedSig = slopeSig();
-  resultsCalculated = false;
   localStorage.setItem("minipilot-run-vars", JSON.stringify(collectVars()));
   paintAnalysisCalibration();
   paintCalSlopes();
   drawCalCurve();
   let varsSaved = false;
   try {
-    const vars = collectVars();
-    if (vars.name) {
-      const saved = await fetch("/api/vars/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(vars)
-      });
-      if (!saved.ok) throw new Error("Could not save the run variables");
-      varsSaved = true;
-    }
+    const saved = await fetch("/api/vars/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(collectVars())
+    });
+    if (!saved.ok) throw new Error("Could not save the run");
+    varsSaved = true;
     await refresh();
     const table = await fetch("/api/table", {
       method: "POST",
@@ -3258,7 +3606,7 @@ async function saveCalibration() {
 }
 let calibrationUpdated = "";
 let calibrationSavedSig = "";
-let resultsCalculated = false;
+let runName = "";
 function slopeSig() {
   return ["co", "co2", "ch4"].map((key) => {
     const slope = numOrNull("cal-" + key + "-m");
@@ -3275,23 +3623,12 @@ function paintAnalysisCalibration() {
   const el = document.getElementById("analysis-cal-updated");
   if (!el) return;
   const when = formatCalibrationUpdated(calibrationUpdated);
-  const same = calibrationSavedSig !== "" && calibrationSavedSig === slopeSig();
-  if (when && same && resultsCalculated) {
-    el.textContent = "Calibration updated: " + when + ". Results are calculated with this calibration.";
-  } else if (when) {
-    el.textContent = "Calibration updated: " + when + ".";
-  } else if (resultsCalculated) {
-    el.textContent = "Results are calculated with this calibration.";
-  } else {
-    el.textContent = "";
-  }
+  el.textContent = when ? "Calibration updated: " + when + "." : "";
 }
 async function adoptSavedCalibrationTime() {
   if (calibrationUpdated || PUBLIC) return;
-  const name = document.getElementById("run-name").value.trim();
-  if (!name) return;
   try {
-    const res = await fetch("/api/vars/load?name=" + encodeURIComponent(name), { cache: "no-store" });
+    const res = await fetch("/api/vars/current", { cache: "no-store" });
     if (!res.ok) return;
     const doc = await res.json();
     if (typeof doc.calibrationUpdated !== "string" || !doc.calibrationUpdated) return;
@@ -3309,7 +3646,7 @@ async function adoptSavedCalibrationTime() {
 }
 function collectVars() {
   return {
-    name: document.getElementById("run-name").value.trim(),
+    name: runName,
     calibrationUpdated: calibrationUpdated,
     calibration: {
       co: { slope: numOrNull("cal-co-m"), intercept: numOrNull("cal-co-b") },
@@ -3323,7 +3660,8 @@ function collectVars() {
     feed: {
       h2: numOrNull("feed-h2"), co: numOrNull("feed-co"), co2: numOrNull("feed-co2"),
       ch4: numOrNull("feed-ch4"), n2: numOrNull("feed-n2"),
-      gases: extraGases()
+      gases: extraGases(),
+      omitted: [...document.querySelectorAll("#feed-lines .feed-line")].filter((row) => row.hidden).map((row) => row.dataset.gas)
     },
     calInjections: Object.fromEntries(calGasPick)
   };
@@ -3352,15 +3690,19 @@ function applyVars(doc) {
     if (calPickOk(picks[k])) calGasPick.set(k, picks[k]);
   });
   const f = doc.feed || {};
-  ["h2","co","co2","ch4","n2"].forEach((g) => set("feed-" + g, f[g]));
+  const omitted = Array.isArray(f.omitted) ? f.omitted : [];
+  ["h2","co","co2","ch4","n2"].forEach((g) => {
+    set("feed-" + g, omitted.indexOf(g) >= 0 ? 0 : f[g]);
+    const row = document.querySelector('#feed-lines .feed-line[data-gas="' + g + '"]');
+    if (row) row.hidden = omitted.indexOf(g) >= 0;
+  });
   clearExtraGases();
   const extras = Array.isArray(f.gases) ? f.gases : [];
   extras.forEach((g) => addFeedGas(g && g.name, g && g.percent));
   if (!extras.length && f.other) addFeedGas("Other", f.other);
-  set("run-name", doc.name);
+  if (typeof doc.name === "string" && doc.name.trim()) runName = doc.name.trim();
   calibrationUpdated = typeof doc.calibrationUpdated === "string" ? doc.calibrationUpdated : "";
   calibrationSavedSig = calibrationUpdated ? slopeSig() : "";
-  resultsCalculated = false;
   feedCheck();
   calGasCheck();
   fillCalibration();
@@ -3447,23 +3789,37 @@ function calApplyUndo(raw) {
 function calGasCheck() {
   const parts = [];
   let over = false;
+  let any = false;
   ["A", "B", "C"].forEach((letter) => {
     let sum = 0;
-    let any = false;
+    let filled = false;
     ["h2", "co", "co2", "ch4", "n2"].forEach((k) => {
       const el = document.getElementById("calgas-" + letter.toLowerCase() + "-" + k);
       if (!el || el.value.trim() === "") return;
       const n = Number(el.value);
       if (!Number.isFinite(n)) return;
-      any = true;
+      filled = true;
       sum += n;
     });
-    if (!any) return;
-    parts.push(calGasName(letter) + " " + sum.toFixed(2) + "%");
-    if (Number(sum.toFixed(2)) > 100) over = true;
+    if (!filled) return;
+    any = true;
+    const shown = Number(sum.toFixed(2));
+    if (shown !== 100) parts.push(calGasName(letter) + " " + sum.toFixed(2) + "%");
+    if (shown > 100) over = true;
   });
   const total = document.getElementById("calgas-total");
-  if (total) total.textContent = parts.length ? "Total " + parts.join(" · ") : "Total —";
+  if (total) {
+    if (!any) {
+      total.hidden = false;
+      total.textContent = "Total —";
+    } else if (!parts.length) {
+      total.hidden = true;
+      total.textContent = "";
+    } else {
+      total.hidden = false;
+      total.textContent = "Total " + parts.join(" · ");
+    }
+  }
   const warn = document.getElementById("calgas-warn");
   if (warn) warn.hidden = !over;
 }
@@ -3481,32 +3837,27 @@ function feedCheck() {
     any = true;
     sum += g.percent;
   });
-  document.getElementById("feed-total").textContent = any ? "Total " + sum.toFixed(2) + "%" : "Total —";
+  const feedTotal = document.getElementById("feed-total");
+  const shown = Number(sum.toFixed(2));
+  if (!any) {
+    feedTotal.hidden = false;
+    feedTotal.textContent = "Total —";
+  } else if (shown === 100) {
+    feedTotal.hidden = true;
+    feedTotal.textContent = "";
+  } else {
+    feedTotal.hidden = false;
+    feedTotal.textContent = "Total " + sum.toFixed(2) + "%";
+  }
   document.getElementById("feed-warn").hidden = !(any && sum > 100);
-}
-function varStatus(text) { document.getElementById("var-status").textContent = text; }
-async function refreshVarList() {
-  const sel = document.getElementById("var-list");
-  const current = sel.value;
-  const res = await fetch("/api/vars/list", { cache: "no-store" });
-  let files = await res.json();
-  if (!Array.isArray(files)) files = files ? [files] : [];
-  files = files.flat().filter((f) => f && f.name);
-  sel.innerHTML = "";
-  const blank = document.createElement("option");
-  blank.value = "";
-  blank.textContent = files.length ? "Saved files" : "No saved files yet";
-  sel.appendChild(blank);
-  files.forEach((f) => {
-    const o = document.createElement("option");
-    o.value = f.name;
-    o.textContent = f.name + ".json";
-    sel.appendChild(o);
-  });
-  if ([...sel.options].some((o) => o.value === current)) sel.value = current;
 }
 document.getElementById("feed-add").addEventListener("click", () => {
   addFeedGas("", null).focus();
+});
+document.getElementById("feed-lines").addEventListener("click", (ev) => {
+  const btn = ev.target.closest(".feed-trash");
+  if (!btn || !btn.dataset.gas) return;
+  dropFeedLine(btn.dataset.gas);
 });
 let pointTimer = null;
 document.getElementById("inputs").addEventListener("input", (ev) => {
@@ -3634,11 +3985,12 @@ function showTab(which) {
   document.getElementById("info").hidden = !info;
   document.getElementById("equations").hidden = !equations;
   document.getElementById("pfd").hidden = !pfd;
-  if (trend || analysis) draw();
   if (analysis) fillAnalysis();
+  if (trend || analysis) draw();
+  placeAnalysisActions();
   if (cal) fillCalibration();
   if (pfd) updatePfd();
-  if (inputs) refreshVarList().catch((err) => varStatus(String(err)));
+  if (inputs) loadPaths().catch((err) => pathStatus(String(err)));
   if (info) loadPaths().catch((err) => pathStatus(String(err)));
 }
 const PATH_KEYS = ["specview", "cole", "gc", "calibration", "injectionTable"];
@@ -3651,8 +4003,6 @@ function fillPaths(paths) {
     if (!el || el.dataset.editing === "1") return;
     el.textContent = paths[key] || "";
   });
-  const note = document.getElementById("var-folder-note");
-  if (note && paths.calibration) note.textContent = "Saved in " + paths.calibration + ".";
 }
 async function loadPaths() {
   const res = await fetch("/api/paths", { cache: "no-store" });
@@ -3662,8 +4012,8 @@ async function loadPaths() {
 }
 function pathButtons(key) {
   return {
-    change: document.querySelector('#info button[data-key="' + key + '"][data-act="change"]'),
-    cancel: document.querySelector('#info button[data-key="' + key + '"][data-act="cancel"]')
+    change: document.querySelector('#inputs button[data-key="' + key + '"][data-act="change"]'),
+    cancel: document.querySelector('#inputs button[data-key="' + key + '"][data-act="cancel"]')
   };
 }
 function closePathEdit(key) {
@@ -3675,7 +4025,7 @@ function closePathEdit(key) {
   buttons.change.dataset.mode = "";
   buttons.cancel.hidden = true;
 }
-document.getElementById("info").addEventListener("click", async (ev) => {
+document.getElementById("inputs").addEventListener("click", async (ev) => {
   const btn = ev.target.closest("button");
   if (!btn || !btn.dataset.key) return;
   const key = btn.dataset.key;
@@ -3850,7 +4200,10 @@ document.getElementById("ticket-form").addEventListener("submit", async (ev) => 
     send.disabled = false;
   }
 });
-document.getElementById("consolidate").addEventListener("input", () => fillAnalysis());
+document.getElementById("consolidate").addEventListener("input", () => {
+  fillAnalysis();
+  requestAnimationFrame(() => { draw(); placeAnalysisActions(); });
+});
 document.getElementById("show-excluded").addEventListener("input", () => {
   const on = showExcluded();
   document.getElementById("show-excluded-label").textContent = on ? "Shown" : "Hidden";
@@ -3894,50 +4247,35 @@ document.getElementById("feed-save").addEventListener("click", async () => {
   const status = document.getElementById("feed-status");
   status.textContent = "Saving feed gas…";
   try {
-    const res = await fetch("/api/feedgas", {
+    const res = await fetch("/api/vars/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(collectVars().feed)
+      body: JSON.stringify(collectVars())
     });
-    const body = await res.json();
-    status.textContent = res.ok && body.file ? "Saved " + body.file : (body.error || "Could not save feed gas");
+    const body = await res.json().catch(() => ({}));
+    status.textContent = res.ok ? "Saved with this run." : (body.error || "Could not save feed gas");
   } catch (err) {
     status.textContent = "Could not save feed gas";
   }
 });
-document.getElementById("var-save").addEventListener("click", async () => {
-  const res = await fetch("/api/vars/save", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(collectVars())
-  });
-  const body = await res.json();
-  if (!res.ok) { varStatus(body.error || "Save failed"); return; }
-  varStatus("Saved " + body.file);
-  refreshVarList();
-});
-document.getElementById("var-save-as").addEventListener("click", async () => {
-  varStatus("Choose a folder in the save window…");
-  const res = await fetch("/api/vars/save-as", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(collectVars())
-  });
-  const body = await res.json();
-  if (!res.ok) { varStatus(body.error || "Save failed"); return; }
-  varStatus(body.file ? "Saved " + body.file : "Save canceled");
-});
 let labNotesReady = false;
 let labNotesTimer = 0;
+let notesDirty = false;
 function labNotesFileName() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, "0");
   return "labnotes-" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + ".txt";
 }
+function applyRemoteNotes(text) {
+  const el = document.getElementById("lab-notes");
+  if (!el || typeof text !== "string" || notesDirty) return;
+  if (el.value !== text) el.value = text;
+}
 async function saveLabNotes(confirm) {
-  if (PUBLIC || !labNotesReady) return;
-  const content = document.getElementById("lab-notes").value;
+  const el = document.getElementById("lab-notes");
   const file = document.getElementById("lab-notes-file");
+  if (!el || PUBLIC || !labNotesReady) return;
+  const content = el.value;
   try {
     const res = await fetch("/api/lab-notes", {
       method: "PUT",
@@ -3946,8 +4284,10 @@ async function saveLabNotes(confirm) {
     });
     const body = await res.json();
     if (!file) return;
-    if (res.ok && body.file) file.textContent = confirm ? "Saved " + body.file : "Saves automatically as " + body.file;
-    else file.textContent = "Could not save lab notes";
+    if (res.ok && body.file) {
+      if (el.value === content) notesDirty = false;
+      file.textContent = confirm ? "Saved " + body.file : "Saves automatically as " + body.file;
+    } else file.textContent = "Could not save lab notes";
   } catch (err) {
     if (file) file.textContent = "Could not save lab notes";
   }
@@ -3957,7 +4297,8 @@ async function loadLabNotes() {
   const file = document.getElementById("lab-notes-file");
   if (!el) return;
   if (PUBLIC) {
-    if (file) file.textContent = "Lab notes are saved on the lab computer.";
+    if (file) file.textContent = "Lab notes are saved as a txt file in the downloaded results .zip file.";
+    labNotesReady = true;
     return;
   }
   try {
@@ -3973,6 +4314,7 @@ async function loadLabNotes() {
 const labNotesEl = document.getElementById("lab-notes");
 if (labNotesEl) {
   labNotesEl.addEventListener("input", () => {
+    notesDirty = true;
     const file = document.getElementById("lab-notes-file");
     if (file) file.textContent = "Saving…";
     clearTimeout(labNotesTimer);
@@ -4017,41 +4359,40 @@ document.getElementById("download-table").addEventListener("click", async () => 
     status.textContent = String(err);
   }
 });
-document.getElementById("var-load").addEventListener("click", async () => {
-  const name = document.getElementById("var-list").value;
-  if (!name) { varStatus("Choose a saved file first"); return; }
-  const res = await fetch("/api/vars/load?name=" + encodeURIComponent(name), { cache: "no-store" });
-  const body = await res.json();
-  if (!res.ok) { varStatus(body.error || "Load failed"); return; }
-  applyVars(body);
-  varStatus("Loaded " + name);
-  refresh();
-});
-document.getElementById("var-load-from").addEventListener("click", async () => {
-  varStatus("Choose a file in the open window…");
-  const res = await fetch("/api/vars/load-from", { method: "POST" });
-  const body = await res.json();
-  if (!res.ok) { varStatus(body.error || "Load failed"); return; }
-  if (!body.file) { varStatus("Load canceled"); return; }
-  applyVars(body.data);
-  varStatus("Loaded " + body.file);
-  refresh();
-});
-try {
-  const draft = localStorage.getItem("minipilot-run-vars");
-  if (draft) applyVars(JSON.parse(draft));
-} catch (err) { /* keep the blank sheet */ }
-adoptSavedCalibrationTime();
-
-if (PUBLIC) {
-  applyMobile();
-  refresh();
-  setInterval(refresh, 3000);
-} else {
-  loadPaths().catch((err) => pathStatus(String(err)));
-  refresh();
-  setInterval(refresh, 3000);
+function loadDraftRun() {
+  try {
+    const draft = localStorage.getItem("minipilot-run-vars");
+    if (draft) applyVars(JSON.parse(draft));
+  } catch (err) { /* keep the sheet already on the page */ }
 }
+async function loadActiveRun() {
+  if (PUBLIC) return false;
+  try {
+    const res = await fetch("/api/vars/current", { cache: "no-store" });
+    if (!res.ok) return false;
+    const doc = await res.json();
+    if (!doc || (!doc.calibration && !doc.feed && !doc.name)) return false;
+    applyVars(doc);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+async function bootRun() {
+  const loaded = await loadActiveRun();
+  if (!loaded) loadDraftRun();
+  adoptSavedCalibrationTime();
+  if (PUBLIC) {
+    applyMobile();
+    refresh();
+    setInterval(refresh, 3000);
+  } else {
+    loadPaths().catch((err) => pathStatus(String(err)));
+    refresh();
+    setInterval(refresh, 3000);
+  }
+}
+bootRun();
 </script>
 </body>
 </html>

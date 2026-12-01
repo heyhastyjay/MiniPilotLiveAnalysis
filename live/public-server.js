@@ -22,12 +22,15 @@ const FILES = {
   "/specview-packed.png": { file: "specview-packed.png", type: "image/png" }
 };
 
+const NOTES_MAX = 100000;
 let snapshot = {
   connected: false,
   receivedAt: null,
   trend: null,
   points: [],
-  vars: null
+  vars: null,
+  notes: "",
+  notesAt: ""
 };
 
 function loadSnapshot() {
@@ -87,13 +90,23 @@ function applyIngest(body) {
   const keepTrend = snapshot ? snapshot.trend : null;
   const keepPoints = snapshot && Array.isArray(snapshot.points) ? snapshot.points : [];
   const keepVars = snapshot ? snapshot.vars : null;
+  let notes = snapshot && typeof snapshot.notes === "string" ? snapshot.notes : "";
+  let notesAt = snapshot && typeof snapshot.notesAt === "string" ? snapshot.notesAt : "";
+  if (typeof body.notes === "string" && typeof body.notesAt === "string" && body.notesAt) {
+    if (!notesAt || body.notesAt >= notesAt) {
+      notes = body.notes.slice(0, NOTES_MAX);
+      notesAt = body.notesAt;
+    }
+  }
   const disconnect = body.connected === false && body.trend == null;
   snapshot = {
     connected: disconnect ? false : body.connected !== false,
     receivedAt: new Date().toISOString(),
     trend: body.trend != null ? body.trend : keepTrend,
     points: Array.isArray(body.points) ? body.points : keepPoints,
-    vars: body.vars !== undefined ? body.vars : keepVars
+    vars: body.vars !== undefined ? body.vars : keepVars,
+    notes: notes,
+    notesAt: notesAt
   };
   saveSnapshot();
 }
@@ -161,6 +174,29 @@ const server = http.createServer(async (req, res) => {
       }
       applyIngest(body);
       sendJson(res, 200, { ok: true, receivedAt: snapshot.receivedAt });
+      return;
+    }
+    if (req.method === "POST" && route === "/api/notes") {
+      let body;
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch (err) {
+        sendJson(res, err.status || 400, { error: "invalid json" });
+        return;
+      }
+      if (!body || typeof body.notes !== "string") {
+        sendJson(res, 400, { error: "notes must be text" });
+        return;
+      }
+      if (body.notes.length > NOTES_MAX) {
+        sendJson(res, 400, { error: "Lab notes are too long" });
+        return;
+      }
+      snapshot.notes = body.notes;
+      snapshot.notesAt = new Date().toISOString();
+      snapshot.receivedAt = snapshot.notesAt;
+      saveSnapshot();
+      sendJson(res, 200, { ok: true, notesAt: snapshot.notesAt });
       return;
     }
     if (req.method === "GET" && FILES[route]) {

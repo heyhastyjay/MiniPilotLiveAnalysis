@@ -20,7 +20,7 @@ Injections to hide
 
 | Injection | Time | Why |
 |---|---|---|
-| 001–010 | 10:39–12:18 | Already off the graph. Morning bypass, cold reactor, no product-meter flow. 001 is the calibration mix. |
+| 001–010 | 10:39–12:18 | Already off the graph. Morning bypass, cold reactor, no product-meter flow. |
 | 011 | 12:41 | Gas left at 12:36, in the 909 → 269 psi blowdown. Bed at injection was 105°C. |
 | 012–018 | 12:52–13:58 | Still on the 250 psi setpoint, filling at 300 sccm, before the 700 psi run. 012–014 are also still changing temperature. |
 | 019 | 14:09 | Already off the graph. Meter at zero, reactor at 866 psi, inside the bypass pressurization. |
@@ -29,7 +29,7 @@ Injections to hide
 | 028 | 15:49 | Inlet was cut from 504 to 304 sccm while this parcel was in the line. The 70.8% pairs the old inlet with the new outlet. The line flow gives about 51%. |
 | 044 | 18:45 | First injection after the cut from 500 to 300 sccm. The line had not finished falling from 0.33 to 0.16 SLPM. |
 
-001–010 (10:39–12:18). Not on the conversion graph. Morning bypass pressurization, reactor at 20°C until 009, hydrogen area is 0 through 006, and 001 is the calibration mix (CO+CO2+CH4 = 99%, no hydrogen). No product-meter flow.
+001–010 (10:39–12:18). Not on the conversion graph. Morning bypass pressurization, reactor at 20°C until 009. No product-meter flow. 003–006 and 008–010 are the calibration shots. They stay off this graph because the reactor was not at run conditions.
 
 011 (12:41, plotted at 238°C, 29%). Gas left at 12:36:48 during the 909 → 269 psi blowdown. The bed at injection was 105°C. The vented carbon is not in the product meter.
 
@@ -47,8 +47,4 @@ Injections to hide
 
 Leave plotted: 021 on, except 023, 028, and 044. 021 left the reactor at 14:25, after pressure had held near 712 psi and the 1 L line had flushed the 14:15 slug. 031 (66% at 282°C) stays. The meter held 0.11 SLPM for the whole transit and the bed was steady. 024 and 025 stay blank. SpecView has no exit sample there, which is the step up to 500 sccm.
 
-Hydrogen is the unnamed peak near 0.8 min on the simulated-gas shots, and it is listed as peak area. It is not turned into a percent. The matching CO and CH4 integers on 006, 024, 025, 039, 041, 044, 045, and 051 were the old reader hitting one number twice.
-
-Where the slopes that were typed before this reprocess came from is set aside. Come back to that later.
-
-Calibration curve in use. Ordinary least squares, area = m × gas% + b, for CO, CO2, and CH4. Hydrogen is not on the line. The simulated gas mixture (the plant gas: 26% H2, 64.93% CO, 7.95% CO2, 1.12% CH4) is datafile_006. Files 001–005 are that same mixture while the line was still filling, and they are not on the line. Syngas 2:1 (66.67% H2, 33.33% CO, the tank fed to the reactor this run) is datafile_008, datafile_009, and datafile_010. datafile_007 is the first shot of that tank and sits high, so it is not on the line. CO y = 183,785x + 613,701. CO2 y = 230,840x + 2,399. CH4 y = 139,421x + 6,787.
+Calibration in use. Ordinary least squares, area = m × gas% + b, for CO, CO2, and CH4. Hydrogen is not on the line. The simulated plant mixture (26% H2, 64.93% CO, 7.95% CO2, 1.12% CH4) is datafile_003, datafile_004, datafile_005, and datafile_006. datafile_001 is marked remove. datafile_002 is not labeled, so it is not on the line. Syngas 2:1 (66.67% H2, 33.33% CO, the tank fed to the reactor this run) is datafile_008, datafile_009, and datafile_010. datafile_007 is the first shot of that tank and sits high, so it is not on the line. No shot is labeled 100% CO2. CO y = 182,471x + 657,489. CO2 y = 230,270x + 2,399. CH4 y = 135,934x + 6,787.

@@ -117,6 +117,9 @@ $script:pub = [hashtable]::Synchronized(@{
   Specview = ''
   Cole = ''
   Gc = ''
+  Notes = ''
+  NotesAt = ''
+  NotesPath = ''
   Gate = $script:trendGate
 })
 function Import-PublishConfig {
@@ -187,6 +190,43 @@ function Points-FromVars([string]$varsJson) {
   }
   return [Trend]::BuildPoints($h2m, $h2b, $com, $cob, $co2m, $co2b, $ch4m, $ch4b, $feedH2, $feedCo, $feedCo2, $feedCh4, $feedN2)
 }
+function Adopt-RemoteNotes {
+  $getUrl = ([string]$sync.Url) -replace '/api/ingest$','/api/snapshot'
+  if ([string]::IsNullOrWhiteSpace($getUrl) -or $getUrl -eq [string]$sync.Url) { return }
+  $req = [System.Net.HttpWebRequest]::Create($getUrl)
+  $req.Method = 'GET'
+  $req.Timeout = 8000
+  $resp = $req.GetResponse()
+  try {
+    $reader = New-Object IO.StreamReader($resp.GetResponseStream())
+    try { $raw = $reader.ReadToEnd() } finally { $reader.Dispose() }
+  } finally { $resp.Close() }
+  $doc = $raw | ConvertFrom-Json
+  $remote = ''
+  $remoteAt = ''
+  if ($null -ne $doc.notes) { $remote = [string]$doc.notes }
+  $atMatch = [regex]::Match($raw, '"notesAt"\s*:\s*"([^"]*)"')
+  if ($atMatch.Success) { $remoteAt = $atMatch.Groups[1].Value }
+  if ([string]::IsNullOrWhiteSpace($remoteAt)) { return }
+  $path = [string]$sync.NotesPath
+  [System.Threading.Monitor]::Enter($sync.Gate)
+  try {
+    $localAt = [string]$sync.NotesAt
+    if (-not [string]::IsNullOrWhiteSpace($localAt) -and $remoteAt -le $localAt) { return }
+    if ($remote -eq [string]$sync.Notes) {
+      $sync.NotesAt = $remoteAt
+      return
+    }
+    if (-not [string]::IsNullOrWhiteSpace($path)) {
+      $dir = Split-Path -Parent $path
+      if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+      $utf8 = New-Object Text.UTF8Encoding $false
+      [IO.File]::WriteAllText($path, $remote, $utf8)
+    }
+    $sync.Notes = $remote
+    $sync.NotesAt = $remoteAt
+  } finally { [System.Threading.Monitor]::Exit($sync.Gate) }
+}
 function Post-Snapshot([string]$payload) {
   $req = [System.Net.HttpWebRequest]::Create([string]$sync.Url)
   $req.Method = "POST"
@@ -227,6 +267,7 @@ while ($true) {
       continue
     }
     if (-not $enabled) { continue }
+    try { Adopt-RemoteNotes } catch { }
     $next = [datetime]::UtcNow.AddSeconds(3)
     [System.Threading.Monitor]::Enter($sync.Gate)
     try {
@@ -251,7 +292,9 @@ while ($true) {
     }
     $vars = [string]$sync.VarsJson
     if ([string]::IsNullOrWhiteSpace($vars)) { $vars = "null" }
-    Post-Snapshot ('{"connected":true,"vars":' + $vars + ',"trend":' + $trend + ',"points":' + $points + '}')
+    $noteJson = ([pscustomobject]@{ notes = [string]$sync.Notes; notesAt = [string]$sync.NotesAt } | ConvertTo-Json -Compress)
+    $noteFields = $noteJson.Trim().TrimStart('{').TrimEnd('}')
+    Post-Snapshot ('{"connected":true,"vars":' + $vars + ',"trend":' + $trend + ',"points":' + $points + ',' + $noteFields + '}')
   } catch {
     $sync.LastError = $_.Exception.Message
   }
@@ -330,8 +373,25 @@ function Write-LabNotes($content) {
   $info = Get-LabNotesInfo
   if (-not (Test-Path -LiteralPath $script:varDir)) { New-Item -ItemType Directory -Path $script:varDir | Out-Null }
   $utf8 = New-Object Text.UTF8Encoding $false
-  [IO.File]::WriteAllText($info.path, $content, $utf8)
+  [System.Threading.Monitor]::Enter($script:trendGate)
+  try {
+    [IO.File]::WriteAllText($info.path, $content, $utf8)
+    $script:pub.Notes = $content
+    $script:pub.NotesPath = [string]$info.path
+    $script:pub.NotesAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+    $script:pub.Kick = $true
+  } finally { [System.Threading.Monitor]::Exit($script:trendGate) }
   return @{ file = $info.name; content = $content }
+}
+function Publish-SavedNotes {
+  $info = Get-LabNotesInfo
+  $saved = Read-LabNotes
+  $script:pub.Notes = [string]$saved.content
+  $script:pub.NotesPath = [string]$info.path
+  if ($saved.exists) {
+    $script:pub.NotesAt = (Get-Item -LiteralPath $info.path).LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+  }
+  $script:pub.Kick = $true
 }
 function ConvertTo-CsvCell($value) {
   if ($null -eq $value) { return '' }
@@ -425,10 +485,12 @@ function New-ResultsPack($doc, $notes) {
       $noteText = [string](Read-LabNotes).content
     }
     Add-ZipText $zip "labnotes-$stamp.txt" $noteText
-    $feedFile = Join-Path $script:varDir 'feedgas.json'
     $feedText = ''
-    if (Test-Path -LiteralPath $feedFile) { $feedText = [IO.File]::ReadAllText($feedFile) }
-    elseif ($null -ne $doc.feed) { $feedText = $doc.feed | ConvertTo-Json -Depth 6 }
+    if ($null -ne $doc.feed) { $feedText = $doc.feed | ConvertTo-Json -Depth 6 -Compress }
+    else {
+      $feedFile = Join-Path $script:varDir 'feedgas.json'
+      if (Test-Path -LiteralPath $feedFile) { $feedText = [IO.File]::ReadAllText($feedFile) }
+    }
     if (-not [string]::IsNullOrWhiteSpace($feedText)) { Add-ZipText $zip "feedgas-$stamp.json" $feedText }
     $rawRoot = "raw-$stamp"
     Add-ZipFolder $zip $script:locations.specview "$rawRoot/specview" $used
@@ -440,6 +502,25 @@ function New-ResultsPack($doc, $notes) {
   $bytes = [IO.File]::ReadAllBytes($tmp)
   Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
   return @{ name = $zipName; bytes = $bytes }
+}
+function Get-ActiveRunFile {
+  $dir = $script:varDir
+  if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+    New-Item -ItemType Directory -Path $dir | Out-Null
+  }
+  $files = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File |
+    Where-Object { $_.Name -ne 'feedgas.json' } |
+    Sort-Object LastWriteTime -Descending)
+  if ($files.Count -gt 0) { return $files[0].FullName }
+  return (Join-Path $dir 'run.json')
+}
+function Keep-RunName([string]$raw, [string]$file) {
+  if ($raw -notmatch '"name"\s*:\s*""') { return $raw }
+  if (-not (Test-Path -LiteralPath $file)) { return $raw }
+  $keep = [string](([IO.File]::ReadAllText($file)) | ConvertFrom-Json).name
+  if ([string]::IsNullOrWhiteSpace($keep)) { return $raw }
+  $escaped = $keep.Replace('\', '\\').Replace('"', '\"')
+  return [regex]::Replace($raw, '"name"\s*:\s*""', ('"name":"' + $escaped + '"'), 1)
 }
 function Safe-Name($name) {
   if ([string]::IsNullOrWhiteSpace($name)) { return 'run-variables' }
@@ -600,6 +681,7 @@ function Send-SupportAttachment($gh, $name, $type, $bytes) {
   }
 }
 
+Publish-SavedNotes
 $listener = New-Object System.Net.HttpListener
 $prefix = 'http://127.0.0.1:8765/'
 $listener.Prefixes.Add($prefix)
@@ -700,6 +782,13 @@ while ($listener.IsListening) {
       $json = '[' + ($parts -join ',') + ']'
       Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8' 200
       }
+    } elseif ($path -eq '/api/vars/current') {
+      $file = Get-ActiveRunFile
+      if (-not (Test-Path -LiteralPath $file)) { Send-Json $ctx @{} 200 }
+      else {
+        $text = [IO.File]::ReadAllText($file)
+        Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($text)) 'application/json; charset=utf-8' 200
+      }
     } elseif ($path -eq '/api/vars/load') {
       $name = Safe-Name $ctx.Request.QueryString['name']
       $file = Join-Path $script:varDir ($name + '.json')
@@ -709,10 +798,10 @@ while ($listener.IsListening) {
         Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($text)) 'application/json; charset=utf-8' 200
       }
     } elseif ($path -eq '/api/vars/save' -and $ctx.Request.HttpMethod -eq 'POST') {
-      $raw = Read-Body $ctx.Request
-      $doc = $raw | ConvertFrom-Json
-      $name = Safe-Name $doc.name
-      $file = Join-Path $script:varDir ($name + '.json')
+      $file = Get-ActiveRunFile
+      $raw = Keep-RunName (Read-Body $ctx.Request) $file
+      $folder = Split-Path -Parent $file
+      if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder | Out-Null }
       [IO.File]::WriteAllText($file, $raw)
       Send-Json $ctx @{ file = $file } 200
     } elseif ($path -eq '/api/vars/save-as' -and $ctx.Request.HttpMethod -eq 'POST') {
@@ -808,7 +897,7 @@ while ($listener.IsListening) {
       $doc = (Read-Body $ctx.Request) | ConvertFrom-Json
       $key = [string]$doc.key
       $next = ([string]$doc.path).Trim()
-      $allowed = @('specview', 'cole', 'gc', 'calibration', 'injectionTable')
+      $allowed = @('specview', 'cole', 'gc')
       if ($allowed -notcontains $key) { Send-Json $ctx @{ error = 'Unknown location' } 400 }
       elseif ([string]::IsNullOrWhiteSpace($next)) { Send-Json $ctx @{ error = 'Enter a location' } 400 }
       else {
