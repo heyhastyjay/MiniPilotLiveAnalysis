@@ -3,6 +3,7 @@ live/dev-notes.json
 live/dev-notes.json.*.tmp
 live/dev-notes.json.bak
 live/paths.json
+live/previous.json
 live/publish.json
 live/snapshot.json
 live/snapshot.json.tmp
@@ -15,3 +16,7 @@ live/_server.err
 # The copy moved out of this repo is on the Desktop:
 # minipilot-out-of-live-dashboard/labdrop
 labdrop/
+
+# Saved results pack. Filled from the newest minipilot-results-*.zip
+# when the live stream folders are missing or empty.
+Data/

@@ -113,6 +113,8 @@
   #cal h2:first-of-type, #inputs h2:first-of-type, #info h2:first-child, #equations h2:first-of-type { margin-top: 4px; padding-top: 0; border-top: 0; }
   #cal > h2:first-of-type { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
   #inputs .lab-only > h2 { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  #inputs h3 { margin: 16px 0 6px; font-size: 15px; font-weight: 600; }
+  #inputs .lab-only h3:first-of-type { margin-top: 8px; }
   #equations p { margin: 0 0 10px; max-width: 820px; }
   #equations pre {
     background: var(--panel);
@@ -156,7 +158,7 @@
     font: 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
   }
   .path-row.path-fixed { grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); }
-  .path-actions { display: flex; gap: 6px; }
+  .path-actions { display: flex; flex-wrap: wrap; gap: 6px; }
   .dev-note { color: #f87171; font-weight: 600; margin: 0 0 8px; }
   table.pipeline { border-collapse: collapse; width: 100%; margin-top: 4px; }
   table.pipeline th, table.pipeline td {
@@ -171,6 +173,8 @@
   ul.var-map li { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   .ticket-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
   .ticket-actions a { color: var(--accent); }
+  .project-publish { margin: 14px 0 0; }
+  .project-publish a { color: var(--accent); }
   #ticket-form { max-width: 720px; }
   #ticket-form input[type="email"], #ticket-form textarea {
     background: var(--bg);
@@ -920,8 +924,6 @@
 </div>
 <main id="charts" aria-busy="true">
   <section class="chart-pending"><h2>Reactor temperature and pressure</h2><div class="plot-pending"></div></section>
-  <section class="chart-pending"><h2>Temperature (°C)</h2><div class="plot-pending"></div></section>
-  <section class="chart-pending"><h2>Pressure</h2><div class="plot-pending"></div></section>
   <section class="chart-pending"><h2>Gas Flow</h2><div class="plot-pending"></div></section>
 </main>
 <footer id="foot">Drag the two handles to choose the start and end.</footer>
@@ -1048,7 +1050,8 @@
   </div>
 
   <div class="lab-only">
-  <h2>Real-time input files</h2>
+  <h2>Input files</h2>
+  <h3>Real-time file stream</h3>
   <p class="cal-note">These folders are read on every refresh. Change points the program at a different folder.</p>
   <div class="path-row">
     <div>
@@ -1084,6 +1087,37 @@
     </div>
   </div>
   <p id="path-status" class="cal-note"></p>
+
+  <h3>Load previous run</h3>
+  <p class="cal-note">Choose the zip from Download all results, or a folder that contains the .log, .rst, or .csv files. The streams are found inside.</p>
+  <div class="path-row">
+    <div>
+      <div>Zip or folder</div>
+      <div class="cal-note">A path on this computer</div>
+    </div>
+    <input id="previous-path" type="text" aria-label="Previous run zip or folder" autocomplete="off" spellcheck="false" placeholder="minipilot-results-….zip or a folder">
+    <div class="path-actions">
+      <button type="button" id="previous-load">Load</button>
+      <button type="button" id="previous-pick">Choose zip</button>
+      <button type="button" id="previous-clear" hidden>Use live</button>
+    </div>
+  </div>
+  <input id="previous-file" type="file" accept=".zip,application/zip" hidden>
+  <div id="previous-found" hidden>
+    <div class="path-row path-fixed">
+      <div>SpecView</div>
+      <code id="previous-specview"></code>
+    </div>
+    <div class="path-row path-fixed">
+      <div>Cole-Parmer</div>
+      <code id="previous-cole"></code>
+    </div>
+    <div class="path-row path-fixed">
+      <div>TotalChrom GC</div>
+      <code id="previous-gc"></code>
+    </div>
+  </div>
+  <p id="previous-status" class="cal-note"></p>
   </div>
 </section>
 <section id="cal" hidden>
@@ -1280,9 +1314,10 @@ y = m x + b</pre>
     <div class="ticket-actions">
       <button type="submit" id="ticket-send">Send</button>
     </div>
+    <p class="cal-note project-publish">Project published on GitHub by <a href="https://github.com/heyhastyjay">heyhastyjay</a>: <a href="https://github.com/heyhastyjay/MiniPilotLiveAnalysis">github.com/heyhastyjay/MiniPilotLiveAnalysis</a></p>
   </form>
 </section>
-<p class="credit">Developed by Dr. Julia Hasty for the Institute of Gas Innovation and Technology at the Advanced Energy Research and Technology Center. 2026</p>
+<p class="credit">Developed by Dr. Julia Hasty for the Institute of Gas Innovation and Technology at the Advanced Energy Research and Technology Center 2026</p>
 <script>
 const PUBLIC_HOSTS = ["minipilot.jayhasty.com"];
 const PUBLIC_ROOTS = ["/minipilotlive", "/SBU-IGIT-minipilot"];
@@ -2793,6 +2828,20 @@ function statusLine() {
   }
   const fresh = linkFresh();
   dot.hidden = !fresh;
+  if (data.previous) {
+    dot.hidden = true;
+    const start = parseLocal(data.start);
+    if (!data.times || data.times.length === 0 || data.samples === 0) {
+      label.textContent = "No samples in the loaded run.";
+      startLine.hidden = true;
+      startLine.textContent = "";
+      return;
+    }
+    label.textContent = "Showing the loaded previous run.";
+    startLine.hidden = false;
+    startLine.textContent = "Saved run start: " + fmtTime(start.getTime());
+    return;
+  }
   if (!data.times || data.times.length === 0 || data.samples === 0) {
     label.textContent = "Waiting for today's samples. Earlier runs stay off this page.";
     startLine.hidden = true;
@@ -2800,6 +2849,13 @@ function statusLine() {
     return;
   }
   const start = parseLocal(data.start);
+  if (data.sample) {
+    dot.hidden = true;
+    label.textContent = "No live feed. Showing the saved results.";
+    startLine.hidden = false;
+    startLine.textContent = "Saved run start: " + fmtTime(start.getTime());
+    return;
+  }
   label.textContent = "Plotting live samples from the lab.";
   startLine.hidden = false;
   startLine.textContent = "Start time: " + fmtTime(start.getTime());
@@ -3510,7 +3566,7 @@ async function refreshLocal() {
   if (!res.ok) throw new Error("The lab server did not return the trend (" + res.status + ")");
   const next = await res.json();
   const varsSig = JSON.stringify(varsPayload);
-  const same = data && next.updated === data.updated && next.samples === data.samples && varsSig === trendVarsSig;
+  const same = data && next.updated === data.updated && next.samples === data.samples && !!next.previous === !!data.previous && varsSig === trendVarsSig;
   if (!same) {
     data = next;
     delete data._startMs;
@@ -4248,6 +4304,24 @@ function showTab(which) {
 const PATH_KEYS = ["specview", "cole", "gc", "calibration", "injectionTable"];
 let pathValues = {};
 function pathStatus(text) { document.getElementById("path-status").textContent = text; }
+function paintPrevious(prev) {
+  const found = document.getElementById("previous-found");
+  const clear = document.getElementById("previous-clear");
+  const path = document.getElementById("previous-path");
+  if (!found || !clear) return;
+  const active = !!(prev && prev.active);
+  found.hidden = !active;
+  clear.hidden = !active;
+  if (!active) return;
+  const show = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value || "Not in this run";
+  };
+  show("previous-specview", prev.specview);
+  show("previous-cole", prev.cole);
+  show("previous-gc", prev.gc);
+  if (path && document.activeElement !== path && prev.source) path.value = prev.source;
+}
 function fillPaths(paths) {
   pathValues = paths;
   PATH_KEYS.forEach((key) => {
@@ -4255,6 +4329,32 @@ function fillPaths(paths) {
     if (!el || el.dataset.editing === "1") return;
     el.textContent = paths[key] || "";
   });
+  paintPrevious(paths.previous);
+}
+function previousStatus(text) {
+  const el = document.getElementById("previous-status");
+  if (el) el.textContent = text;
+}
+async function finishPrevious(doc) {
+  fillPaths(doc);
+  const loaded = await loadActiveRun();
+  if (!loaded) loadDraftRun();
+  previousStatus(doc.previous && doc.previous.active ? "Showing this run." : "Using the live stream.");
+  refresh();
+}
+async function postPrevious(body) {
+  previousStatus("Loading…");
+  const res = await fetch("/api/previous-run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const doc = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    previousStatus(doc.error || "Could not load that run");
+    return;
+  }
+  await finishPrevious(doc);
 }
 async function loadPaths() {
   const res = await fetch("/api/paths", { cache: "no-store" });
@@ -4320,6 +4420,37 @@ document.getElementById("inputs").addEventListener("click", async (ev) => {
   } catch (err) {
     pathStatus(String(err));
   }
+});
+document.getElementById("previous-load").addEventListener("click", () => {
+  const path = document.getElementById("previous-path").value.trim();
+  if (!path) { previousStatus("Enter a zip file or a folder"); return; }
+  postPrevious({ path: path });
+});
+document.getElementById("previous-path").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  document.getElementById("previous-load").click();
+});
+document.getElementById("previous-pick").addEventListener("click", () => {
+  document.getElementById("previous-file").click();
+});
+document.getElementById("previous-file").addEventListener("change", async (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  if (file.size > 80 * 1024 * 1024) { previousStatus("That zip is larger than 80 MB"); return; }
+  previousStatus("Reading " + file.name + "…");
+  try {
+    const payload = await filePayload(file);
+    await postPrevious({ name: file.name, zip: payload.data });
+  } catch (err) {
+    previousStatus(err && err.message ? err.message : String(err));
+  }
+});
+document.getElementById("previous-clear").addEventListener("click", () => {
+  const path = document.getElementById("previous-path");
+  if (path) path.value = "";
+  postPrevious({ clear: true });
 });
 function ticketStatus(text) { document.getElementById("ticket-status").textContent = text; }
 const ticketFiles = [];

@@ -86,6 +86,101 @@ function Write-DevNotes([string]$content) {
   }
   return [pscustomobject]@{ content = $content; updatedAt = $updatedAt }
 }
+function Test-StreamKind([string]$dir, [string]$kind) {
+  if ([string]::IsNullOrWhiteSpace($dir) -or -not (Test-Path -LiteralPath $dir -PathType Container)) { return $false }
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue)) {
+    $n = $f.Name
+    if ($kind -eq 'specview' -and ((($n -like '*.LOG') -and ($n -notlike 'flowlog-*')) -or $n -eq 'livelog.csv')) { return $true }
+    if ($kind -eq 'cole' -and ($n -like 'flowlog-*.log' -or $n -like 'flowlog-*.csv')) { return $true }
+    if ($kind -eq 'gc' -and $n -like '*.rst') { return $true }
+  }
+  return $false
+}
+function Find-DataStreams([string]$root) {
+  $none = [pscustomobject]@{ specview = ''; cole = ''; gc = ''; score = 0 }
+  if ([string]::IsNullOrWhiteSpace($root) -or -not (Test-Path -LiteralPath $root -PathType Container)) { return $none }
+  $groups = @{}
+  $pending = New-Object 'System.Collections.Generic.Queue[string]'
+  $pending.Enqueue($root)
+  while ($pending.Count -gt 0) {
+    $dir = $pending.Dequeue()
+    $parent = Split-Path -Parent $dir
+    if ([string]::IsNullOrWhiteSpace($parent)) { $parent = $dir }
+    foreach ($kind in @('specview', 'cole', 'gc')) {
+      if (-not (Test-StreamKind $dir $kind)) { continue }
+      if (-not $groups.ContainsKey($parent)) {
+        $groups[$parent] = @{ specview = ''; cole = ''; gc = ''; time = [datetime]::MinValue }
+      }
+      if ([string]::IsNullOrWhiteSpace($groups[$parent][$kind])) { $groups[$parent][$kind] = $dir }
+      $wrote = (Get-Item -LiteralPath $dir).LastWriteTime
+      if ($wrote -gt $groups[$parent].time) { $groups[$parent].time = $wrote }
+    }
+    foreach ($child in @(Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue)) {
+      $pending.Enqueue($child.FullName)
+    }
+  }
+  $bestSpec = ''; $bestCole = ''; $bestGc = ''
+  $bestScore = 0
+  $bestTime = [datetime]::MinValue
+  foreach ($key in @($groups.Keys)) {
+    $g = $groups[$key]
+    $score = 0
+    foreach ($kind in @('specview', 'cole', 'gc')) {
+      if (-not [string]::IsNullOrWhiteSpace($g[$kind])) { $score++ }
+    }
+    if ($score -gt $bestScore -or ($score -eq $bestScore -and $score -gt 0 -and $g.time -gt $bestTime)) {
+      $bestScore = $score
+      $bestTime = $g.time
+      $bestSpec = $g.specview
+      $bestCole = $g.cole
+      $bestGc = $g.gc
+    }
+  }
+  return [pscustomobject]@{ specview = $bestSpec; cole = $bestCole; gc = $bestGc; score = $bestScore }
+}
+function Find-ResultsZip {
+  $places = New-Object System.Collections.Generic.List[string]
+  foreach ($home in @($HOME, $env:USERPROFILE, $env:HOME)) {
+    if ([string]::IsNullOrWhiteSpace($home)) { continue }
+    [void]$places.Add((Join-Path $home 'Downloads'))
+    [void]$places.Add((Join-Path $home 'Desktop'))
+  }
+  [void]$places.Add($repoRoot)
+  [void]$places.Add((Join-Path $repoRoot 'Data'))
+  $newest = $null
+  $seen = @{}
+  foreach ($dir in $places) {
+    if ($seen.ContainsKey($dir)) { continue }
+    $seen[$dir] = $true
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
+    foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Filter 'minipilot-results-*.zip' -ErrorAction SilentlyContinue)) {
+      if ($null -eq $newest -or $f.LastWriteTimeUtc -gt $newest.LastWriteTimeUtc) { $newest = $f }
+    }
+  }
+  return $newest
+}
+function Import-DownloadedResults {
+  # Download all results writes minipilot-results-*.zip. When Data/ has no
+  # stream folders yet, unpack the newest of those zips into Data/.
+  $dataRoot = Join-Path $repoRoot 'Data'
+  if ((Find-DataStreams $dataRoot).score -gt 0) { return $dataRoot }
+  $zip = Find-ResultsZip
+  if ($null -eq $zip) { return $dataRoot }
+  if (-not (Test-Path -LiteralPath $dataRoot)) { New-Item -ItemType Directory -Path $dataRoot | Out-Null }
+  $staging = Join-Path ([IO.Path]::GetTempPath()) ('minipilot-data-' + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $staging | Out-Null
+  try {
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $staging)
+    foreach ($item in @(Get-ChildItem -LiteralPath $staging -Force)) {
+      $dest = Join-Path $dataRoot $item.Name
+      if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+      Move-Item -LiteralPath $item.FullName -Destination $dest
+    }
+  } finally {
+    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+  return $dataRoot
+}
 function Save-Locations {
   $obj = [pscustomobject]@{
     specview = $script:locations.specview
@@ -95,9 +190,46 @@ function Save-Locations {
     injectionTable = $script:locations.injectionTable
   }
   [IO.File]::WriteAllText($pathsFile, ($obj | ConvertTo-Json -Compress))
+  $sampleRoot = Join-Path $repoRoot 'sample'
+  $dataRoot = Import-DownloadedResults
+  $found = Find-DataStreams $dataRoot
+  $spec = Join-Path $sampleRoot (Join-Path 'SpecViewShareddata' 'CopyLogsSpecViewData')
+  $cole = Join-Path $sampleRoot 'ColePalmerSharedData'
+  $gc = Join-Path $sampleRoot (Join-Path 'TotalChromSharedData' 'CopyLogsToSharedLabDrop')
+  if ($found.score -gt 0) {
+    if (-not [string]::IsNullOrWhiteSpace($found.specview)) { $spec = [string]$found.specview }
+    if (-not [string]::IsNullOrWhiteSpace($found.cole)) { $cole = [string]$found.cole }
+    if (-not [string]::IsNullOrWhiteSpace($found.gc)) { $gc = [string]$found.gc }
+  }
+  if (-not (Test-Path -LiteralPath $script:locations.calibration -PathType Container)) {
+    $cal = $null
+    if (Test-Path -LiteralPath $dataRoot -PathType Container) {
+      $cal = Get-ChildItem -LiteralPath $dataRoot -Recurse -File -Filter 'calibration-*.json' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    }
+    if ($null -ne $cal) {
+      $dir = Join-Path $dataRoot 'run-variables'
+      if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+      $dest = Join-Path $dir 'run.json'
+      if (-not (Test-Path -LiteralPath $dest)) { Copy-Item -LiteralPath $cal.FullName -Destination $dest }
+      $script:locations.calibration = $dir
+    } else {
+      $script:locations.calibration = Join-Path $sampleRoot 'livedashboardvariables'
+    }
+  }
+  if (-not (Test-Path -LiteralPath $script:locations.injectionTable -PathType Leaf)) {
+    $csv = $null
+    if (Test-Path -LiteralPath $dataRoot -PathType Container) {
+      $csv = Get-ChildItem -LiteralPath $dataRoot -Recurse -File -Filter 'results-table-*.csv' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    }
+    if ($null -ne $csv) { $script:locations.injectionTable = $csv.FullName }
+    else { $script:locations.injectionTable = Join-Path (Join-Path $sampleRoot 'InjectionTables') 'injection-table.csv' }
+  }
   $script:varDir = $script:locations.calibration
   if (-not (Test-Path -LiteralPath $script:varDir)) { New-Item -ItemType Directory -Path $script:varDir | Out-Null }
   [Trend]::UseLocations($script:locations.specview, $script:locations.cole, $script:locations.gc)
+  Apply-TrendFeed $spec $cole $gc
   if ($script:pub) {
     $script:pub.Specview = [string]$script:locations.specview
     $script:pub.Cole = [string]$script:locations.cole
@@ -150,6 +282,166 @@ function Invoke-Trend([scriptblock]$Action) {
   try { return & $Action }
   finally { [System.Threading.Monitor]::Exit($script:trendGate) }
 }
+$script:previousFile = Join-Path $PSScriptRoot 'previous.json'
+$script:storedSpec = ''
+$script:storedCole = ''
+$script:storedGc = ''
+$script:previous = [pscustomobject]@{
+  active = $false
+  source = ''
+  specview = ''
+  cole = ''
+  gc = ''
+  varsFile = ''
+}
+function Write-Previous {
+  $json = ($script:previous | ConvertTo-Json -Compress) + "`n"
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  [IO.File]::WriteAllText($script:previousFile, $json, $utf8)
+}
+function Read-Previous {
+  if (-not (Test-Path -LiteralPath $script:previousFile)) { return }
+  try {
+    $doc = Get-Content -Raw -LiteralPath $script:previousFile | ConvertFrom-Json
+  } catch { return }
+  $script:previous.active = [bool]$doc.active
+  $script:previous.source = [string]$doc.source
+  $script:previous.specview = [string]$doc.specview
+  $script:previous.cole = [string]$doc.cole
+  $script:previous.gc = [string]$doc.gc
+  $script:previous.varsFile = [string]$doc.varsFile
+}
+function Test-PreviousDirs {
+  foreach ($p in @($script:previous.specview, $script:previous.cole, $script:previous.gc)) {
+    if (-not [string]::IsNullOrWhiteSpace($p) -and (Test-Path -LiteralPath $p -PathType Container)) { return $true }
+  }
+  return $false
+}
+function Clear-PreviousFields {
+  $script:previous.active = $false
+  $script:previous.source = ''
+  $script:previous.specview = ''
+  $script:previous.cole = ''
+  $script:previous.gc = ''
+  $script:previous.varsFile = ''
+}
+function Apply-TrendFeed([string]$spec, [string]$cole, [string]$gc) {
+  if (-not [string]::IsNullOrWhiteSpace($spec)) { $script:storedSpec = $spec }
+  if (-not [string]::IsNullOrWhiteSpace($cole)) { $script:storedCole = $cole }
+  if (-not [string]::IsNullOrWhiteSpace($gc)) { $script:storedGc = $gc }
+  $force = [bool]$script:previous.active
+  if ($force) {
+    Invoke-Trend {
+      [Trend]::UsePrevious($true, [string]$script:previous.specview, [string]$script:previous.cole, [string]$script:previous.gc)
+    } | Out-Null
+  } else {
+    Invoke-Trend {
+      [Trend]::UsePrevious($false, [string]$script:storedSpec, [string]$script:storedCole, [string]$script:storedGc)
+    } | Out-Null
+  }
+}
+function Get-LocationsResponse {
+  return [pscustomobject]@{
+    specview = [string]$script:locations.specview
+    cole = [string]$script:locations.cole
+    gc = [string]$script:locations.gc
+    calibration = [string]$script:locations.calibration
+    injectionTable = [string]$script:locations.injectionTable
+    previous = [pscustomobject]@{
+      active = [bool]$script:previous.active
+      source = [string]$script:previous.source
+      specview = [string]$script:previous.specview
+      cole = [string]$script:previous.cole
+      gc = [string]$script:previous.gc
+    }
+  }
+}
+function Find-RunCalibration([string]$root) {
+  if ([string]::IsNullOrWhiteSpace($root) -or -not (Test-Path -LiteralPath $root -PathType Container)) { return '' }
+  $cal = Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'calibration-*.json' -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($null -eq $cal) { return '' }
+  return [string]$cal.FullName
+}
+function Expand-ZipSafe([string]$zipPath, [string]$dest) {
+  if (-not (Test-Path -LiteralPath $dest)) { New-Item -ItemType Directory -Path $dest | Out-Null }
+  $fullRoot = [IO.Path]::GetFullPath($dest)
+  $prefix = $fullRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+  $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+  try {
+    foreach ($entry in $zip.Entries) {
+      $name = ([string]$entry.FullName).Replace('\', '/').TrimStart('/')
+      if ([string]::IsNullOrWhiteSpace($name)) { continue }
+      if ($name -match '(^|/)\.\.(/|$)') { continue }
+      $rel = $name.Replace('/', [IO.Path]::DirectorySeparatorChar)
+      $target = [IO.Path]::GetFullPath((Join-Path $dest $rel))
+      $inside = $target.Equals($fullRoot, [StringComparison]::OrdinalIgnoreCase) -or $target.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+      if (-not $inside) { continue }
+      if ($name.EndsWith('/')) {
+        if (-not (Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target | Out-Null }
+        continue
+      }
+      $parent = Split-Path -Parent $target
+      if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+      [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
+    }
+  } finally { $zip.Dispose() }
+}
+function Use-FoundRun([string]$root, [string]$source) {
+  $found = Find-DataStreams $root
+  if ($found.score -lt 1) { throw 'No .log, .rst, or .csv stream files were found inside' }
+  $script:previous.active = $true
+  $script:previous.source = $source
+  $script:previous.specview = [string]$found.specview
+  $script:previous.cole = [string]$found.cole
+  $script:previous.gc = [string]$found.gc
+  $script:previous.varsFile = Find-RunCalibration $root
+  Write-Previous
+  Apply-TrendFeed $script:storedSpec $script:storedCole $script:storedGc
+}
+function Import-PreviousSource([string]$path) {
+  $path = ([string]$path).Trim()
+  if ([string]::IsNullOrWhiteSpace($path)) { throw 'Choose a zip file or a folder' }
+  if (-not (Test-Path -LiteralPath $path)) { throw 'That path was not found' }
+  $item = Get-Item -LiteralPath $path
+  if ($item.PSIsContainer) {
+    Use-FoundRun $item.FullName $item.FullName
+    return
+  }
+  if ($item.Extension -notmatch '^\.zip$') { throw 'Choose the results zip, or a folder of .log, .rst, and .csv files' }
+  $safe = [IO.Path]::GetFileNameWithoutExtension($item.Name)
+  $safe = [regex]::Replace($safe, '[^\w .\-]+', '').Trim()
+  if ([string]::IsNullOrWhiteSpace($safe)) { $safe = 'previous-run' }
+  $dest = Join-Path (Join-Path (Join-Path $repoRoot 'Data') 'runs') $safe
+  if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+  Expand-ZipSafe $item.FullName $dest
+  Use-FoundRun $dest $item.FullName
+}
+function Import-PreviousUpload([string]$name, [byte[]]$bytes) {
+  if ($null -eq $bytes -or $bytes.Length -lt 4 -or $bytes[0] -ne 0x50 -or $bytes[1] -ne 0x4B) { throw 'That file is not a zip' }
+  if ($bytes.Length -gt 80MB) { throw 'That zip is larger than 80 MB' }
+  $leaf = [IO.Path]::GetFileName($name)
+  if ([string]::IsNullOrWhiteSpace($leaf)) { $leaf = 'previous-run.zip' }
+  if (-not $leaf.EndsWith('.zip')) { $leaf = $leaf + '.zip' }
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('minipilot-prev-' + [guid]::NewGuid().ToString('N') + '.zip')
+  [IO.File]::WriteAllBytes($tmp, $bytes)
+  try {
+    $safe = [IO.Path]::GetFileNameWithoutExtension($leaf)
+    $safe = [regex]::Replace($safe, '[^\w .\-]+', '').Trim()
+    if ([string]::IsNullOrWhiteSpace($safe)) { $safe = 'previous-run' }
+    $dest = Join-Path (Join-Path (Join-Path $repoRoot 'Data') 'runs') $safe
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    Expand-ZipSafe $tmp $dest
+    Use-FoundRun $dest $leaf
+  } finally {
+    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+  }
+}
+function Clear-PreviousRun {
+  Clear-PreviousFields
+  Write-Previous
+  Apply-TrendFeed $script:storedSpec $script:storedCole $script:storedGc
+}
 function Publish-Status {
   return [pscustomobject]@{
     enabled = [bool]$script:pub.Enabled
@@ -160,6 +452,8 @@ function Publish-Status {
   }
 }
 Import-PublishConfig
+Read-Previous
+if ($script:previous.active -and -not (Test-PreviousDirs)) { Clear-PreviousFields; Write-Previous }
 Save-Locations
 if (-not [string]::IsNullOrWhiteSpace([string]$script:pub.Token)) {
   $script:pub.Enabled = $true
@@ -812,6 +1106,9 @@ while ($listener.IsListening) {
       }
     } elseif ($path -eq '/api/vars/current') {
       $file = Get-ActiveRunFile
+      if ($script:previous.active -and -not [string]::IsNullOrWhiteSpace([string]$script:previous.varsFile) -and (Test-Path -LiteralPath $script:previous.varsFile)) {
+        $file = [string]$script:previous.varsFile
+      }
       if (-not (Test-Path -LiteralPath $file)) { Send-Json $ctx @{} 200 }
       else {
         $text = [IO.File]::ReadAllText($file)
@@ -926,8 +1223,26 @@ while ($listener.IsListening) {
         if ($content.Length -gt $script:devNotesMax) { Send-Json $ctx @{ ok = $false; error = 'content_too_long' } 400 }
         else { Send-Json $ctx @{ ok = $true; note = (Write-DevNotes $content) } 200 }
       }
+    } elseif ($path -eq '/api/previous-run' -and $ctx.Request.HttpMethod -eq 'POST') {
+      if ($ctx.Request.ContentLength64 -gt 120MB) { Send-Json $ctx @{ error = 'That file is too large' } 413 }
+      else {
+        try {
+          $doc = (Read-Body $ctx.Request) | ConvertFrom-Json
+          $clear = $false
+          if ($null -ne $doc.clear) { $clear = [bool]$doc.clear }
+          if ($clear) { Clear-PreviousRun }
+          elseif (-not [string]::IsNullOrWhiteSpace([string]$doc.zip)) {
+            Import-PreviousUpload ([string]$doc.name) ([Convert]::FromBase64String([string]$doc.zip))
+          } elseif (-not [string]::IsNullOrWhiteSpace([string]$doc.path)) {
+            Import-PreviousSource ([string]$doc.path)
+          } else { throw 'Choose a zip file or a folder' }
+          Send-Json $ctx (Get-LocationsResponse) 200
+        } catch {
+          Send-Json $ctx @{ error = $_.Exception.Message } 400
+        }
+      }
     } elseif ($path -eq '/api/paths' -and $ctx.Request.HttpMethod -eq 'GET') {
-      Send-Json $ctx ([pscustomobject]$script:locations) 200
+      Send-Json $ctx (Get-LocationsResponse) 200
     } elseif ($path -eq '/api/paths' -and $ctx.Request.HttpMethod -eq 'POST') {
       $doc = (Read-Body $ctx.Request) | ConvertFrom-Json
       $key = [string]$doc.key
@@ -938,7 +1253,7 @@ while ($listener.IsListening) {
       else {
         $script:locations[$key] = $next
         Save-Locations
-        Send-Json $ctx ([pscustomobject]$script:locations) 200
+        Send-Json $ctx (Get-LocationsResponse) 200
       }
     } elseif ($path -eq '/api/support' -and $ctx.Request.HttpMethod -eq 'POST') {
       $doc = (Read-Body $ctx.Request) | ConvertFrom-Json

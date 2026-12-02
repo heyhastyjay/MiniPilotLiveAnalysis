@@ -16,6 +16,8 @@ public static class Trend {
   }
 
   static long RunFloor() {
+    // The sample folder is one stored run. Do not clip it to today.
+    if (showingSample) return 0;
     return WallSeconds(DateTime.Today);
   }
 
@@ -25,7 +27,12 @@ public static class Trend {
 
   static string EmptyTrend() {
     string day = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    return "{\"start\":\"" + day + "T00:00:00\",\"updated\":\"" + day + "T00:00:00\",\"samples\":0,\"coleSamples\":0,\"times\":[0],\"injections\":[],\"series\":[]}";
+    var sb = new StringBuilder();
+    sb.Append("{\"start\":\"").Append(day).Append("T00:00:00\",\"updated\":\"").Append(day).Append("T00:00:00\",\"samples\":0,\"coleSamples\":0");
+    if (showingSample) sb.Append(",\"sample\":true");
+    if (forcePrevious) sb.Append(",\"previous\":true");
+    sb.Append(",\"times\":[0],\"injections\":[],\"series\":[]}");
+    return sb.ToString();
   }
 
   static string LabRoot() {
@@ -37,6 +44,11 @@ public static class Trend {
   static string specViewDir;
   static string coleDir;
   static string gcDir;
+  static string sampleSpecViewDir;
+  static string sampleColeDir;
+  static string sampleGcDir;
+  static bool showingSample;
+  static bool forcePrevious;
 
   public static void UseLocations(string specView, string cole, string gc) {
     specViewDir = specView;
@@ -44,15 +56,53 @@ public static class Trend {
     gcDir = gc;
   }
 
+  public static void UseSample(string specView, string cole, string gc) {
+    sampleSpecViewDir = specView;
+    sampleColeDir = cole;
+    sampleGcDir = gc;
+  }
+
+  // A loaded previous run replaces the live folders until it is cleared.
+  public static void UsePrevious(bool force, string specView, string cole, string gc) {
+    forcePrevious = force;
+    sampleSpecViewDir = specView ?? "";
+    sampleColeDir = cole ?? "";
+    sampleGcDir = gc ?? "";
+  }
+
+  // Today's folders win. A missing folder or an empty day falls back to the
+  // stored run: Data/ from the downloaded results zip, or sample/ if that is empty.
+  // Load previous run forces that stored run even when today has live files.
+  static void SelectFeed() {
+    if (forcePrevious) {
+      showingSample = true;
+      return;
+    }
+    showingSample = false;
+    if (ReadAllSpecViewLogs(SpecViewDir(), true).Count > 0) return;
+    if (SamplesFromLiveTail(Path.Combine(SpecViewDir(), "livelog.csv")).Count > 0) return;
+    if (string.IsNullOrEmpty(sampleSpecViewDir)) return;
+    showingSample = true;
+    if (ReadAllSpecViewLogs(SpecViewDir(), true).Count == 0
+        && SamplesFromLiveTail(Path.Combine(SpecViewDir(), "livelog.csv")).Count == 0)
+      showingSample = false;
+  }
+
   static string SpecViewDir() {
+    if (showingSample && !string.IsNullOrEmpty(sampleSpecViewDir)) return sampleSpecViewDir;
+    if (showingSample && forcePrevious) return "";
     if (!string.IsNullOrEmpty(specViewDir)) return specViewDir;
     return Path.Combine(LabRoot(), "SpecViewShareddata", "CopyLogsSpecViewData");
   }
   static string ColeDir() {
+    if (showingSample && !string.IsNullOrEmpty(sampleColeDir)) return sampleColeDir;
+    if (showingSample && forcePrevious) return "";
     if (!string.IsNullOrEmpty(coleDir)) return coleDir;
     return Path.Combine(LabRoot(), "ColePalmerSharedData");
   }
   static string GcDir() {
+    if (showingSample && !string.IsNullOrEmpty(sampleGcDir)) return sampleGcDir;
+    if (showingSample && forcePrevious) return "";
     if (!string.IsNullOrEmpty(gcDir)) return gcDir;
     return Path.Combine(LabRoot(), "TotalChromSharedData", "CopyLogsToSharedLabDrop");
   }
@@ -607,7 +657,7 @@ public static class Trend {
     if (!File.Exists(path)) return rows;
     // An untouched log from an earlier day keeps its original write time.
     DateTime wrote = File.GetLastWriteTime(path);
-    if (wrote < DateTime.Today) return rows;
+    if (!showingSample && wrote < DateTime.Today) return rows;
     DateTime day;
     long cursor;
     if (lastTs > 0) {
@@ -653,7 +703,7 @@ public static class Trend {
     // run copied today, or still sitting in the same file, does not.
     long wroteSec = WallSeconds(wrote);
     long last = rows[rows.Count - 1].T;
-    if (last > wroteSec + 180 || wroteSec - last > 30 * 60) return new List<TimedValues>();
+    if (!showingSample && (last > wroteSec + 180 || wroteSec - last > 30 * 60)) return new List<TimedValues>();
     return rows;
   }
 
@@ -693,6 +743,7 @@ public static class Trend {
   }
 
   public static string BuildJson(string feedH2, string feedCo, string feedCo2, string feedCh4, string feedN2, string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b) {
+    SelectFeed();
     string svDir = SpecViewDir();
     string livePath = Path.Combine(svDir, "livelog.csv");
     string coleFolder = ColeDir();
@@ -731,8 +782,9 @@ public static class Trend {
         if (!lo.HasValue || v.Value < lo.Value) lo = v.Value;
         if (!hi.HasValue || v.Value > hi.Value) hi = v.Value;
       }
-      // A Brooks setpoint can sit still for the whole run. Keep it anyway.
-      if (kv.Key == "Variables-.Variable 35" || kv.Key == "Variables-.Variable 41") {
+      // A setpoint can sit still for the whole run. Keep it anyway.
+      if (kv.Key == "Variables-.Variable 35" || kv.Key == "Variables-.Variable 41" ||
+          kv.Key == "Loop1.Working SetPoint" || kv.Key == "Loop4.Working SetPoint") {
         if (n > 0) keep.Add(kv.Key);
         continue;
       }
@@ -819,7 +871,7 @@ public static class Trend {
     }
 
     // livelog can carry a setpoint before that channel is in a *.LOG file.
-    foreach (string dest in new[] { "Inlet Brooks N2 setpoint", "Inlet Brooks H2 setpoint" }) {
+    foreach (string dest in new[] { "Reactor setpoint", "Pressure setpoint", "Inlet Brooks N2 setpoint", "Inlet Brooks H2 setpoint" }) {
       bool found = false;
       foreach (var ser in merged) {
         if (ser.Name == dest || ser.Name.StartsWith(dest + " /", StringComparison.Ordinal)) { found = true; break; }
@@ -897,6 +949,8 @@ public static class Trend {
     sb.Append(",\"updated\":\"").Append(Epoch.AddSeconds(times[times.Count - 1]).ToString("yyyy-MM-ddTHH:mm:ss")).Append("\"");
     sb.Append(",\"samples\":").Append(times.Count);
     sb.Append(",\"coleSamples\":").Append(coleT.Count);
+    if (showingSample) sb.Append(",\"sample\":true");
+    if (forcePrevious) sb.Append(",\"previous\":true");
     sb.Append(",\"times\":[");
     for (int i = 0; i < times.Count; i++) {
       if (i > 0) sb.Append(',');
@@ -1215,6 +1269,7 @@ public static class Trend {
   // Feed percents are CO, CO2, and CH4 on the calibration sheet.
   // Brooks SCCM stored here is already the meter reading times that plate's K.
   static List<string[]> TableRows(string h2m, string h2b, string com, string cob, string co2m, string co2b, string ch4m, string ch4b, string feedH2, string feedCo, string feedCo2, string feedCh4, string feedN2, out List<string> head) {
+    SelectFeed();
     double? mH2 = null, bH2 = null;
     double yFeed = (FeedPct(feedCo) + FeedPct(feedCo2) + FeedPct(feedCh4)) / 100.0;
     double? mCo = NumText(com), bCo = NumText(cob);
